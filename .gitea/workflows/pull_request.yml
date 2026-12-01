@@ -24,7 +24,7 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: 10.0.x
+          dotnet-version: 11.0.x
       - name: Setup PowerShell (Ubuntu)
         shell: bash
         run: |
@@ -44,13 +44,13 @@ jobs:
         run: dotnet build --no-restore
       - name: Install playwright dependencies
         shell: pwsh
-        run: ./test/Blog.Tests/bin/Debug/net10.0/playwright.ps1 install-deps
+        run: ./test/Blog.Tests/bin/Debug/net11.0/playwright.ps1 install-deps
       - name: Install playwright
         shell: pwsh
-        run: ./test/Blog.Tests/bin/Debug/net10.0/playwright.ps1 install
+        run: ./test/Blog.Tests/bin/Debug/net11.0/playwright.ps1 install
       - name: Install msedge
         shell: pwsh
-        run: ./test/Blog.Tests/bin/Debug/net10.0/playwright.ps1 install msedge
+        run: ./test/Blog.Tests/bin/Debug/net11.0/playwright.ps1 install msedge
       - name: Test project
         run: dotnet test -e DOTNET_ENVIRONMENT=CI --no-build --verbosity normal -s ./test/Blog.Tests/ci.runsettings
       - name: Upload test results
@@ -63,4 +63,4 @@ jobs:
         uses: actions/upload-artifact@v3
         with:
           name: playwright-traces
-          path: ./test/Blog.Tests/bin/Debug/net10.0/playwright-traces
+          path: ./test/Blog.Tests/bin/Debug/net11.0/playwright-traces
