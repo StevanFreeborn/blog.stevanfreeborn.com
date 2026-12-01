@@ -19,8 +19,7 @@ if (app.Environment.IsProduction())
 
 app.UseHttpsRedirection();
 
-app.UseStaticFiles();
-app.UseAntiforgery();
+app.MapStaticAssets();
 
 app.UseStatusCodePagesWithRedirects("/Error/{0}");
 
