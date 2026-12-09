@@ -60,6 +60,15 @@ public class PostMetadataTests
     post.Lead.Should().NotBeNullOrWhiteSpace($"post in '{filePath}' must have a lead summary.");
     post.PublishedAt.Should().NotBe(default, $"post in '{filePath}' must have a valid published date.");
     post.OpenGraphImage.Should().NotBeNullOrWhiteSpace($"post in '{filePath}' must have an openGraphImage path.");
+
+    var wwwrootDir = Directory.GetParent(GetPostsDirectory())!.FullName;
+    var openGraphImagePath = Path.Combine(
+      wwwrootDir,
+      post.OpenGraphImage.TrimStart('/').Replace('/', Path.DirectorySeparatorChar)
+    );
+    File.Exists(openGraphImagePath).Should().BeTrue(
+      $"openGraphImage '{post.OpenGraphImage}' referenced in '{filePath}' must exist on disk at '{openGraphImagePath}'."
+    );
   }
 
   private static string GetPostsDirectory()
