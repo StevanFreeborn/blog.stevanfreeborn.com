@@ -5,6 +5,14 @@
   width: 100%;
   gap: 1rem;
 
+  & a {
+    transition: color 150ms ease-in-out;
+
+    &:hover {
+      color: var(--color-accent);
+    }
+  }
+
   & .title-container {
     position: relative;
   }
@@ -34,6 +42,7 @@
       width: 2rem;
       height: 2rem;
       border-radius: 50%;
+      border: 2px solid var(--color-accent);
     }
   }
 }

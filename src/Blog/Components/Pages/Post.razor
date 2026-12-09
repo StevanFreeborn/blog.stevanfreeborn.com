@@ -25,7 +25,13 @@ else
   <article>
     <div class="heading-container">
       <h2>@BlogPost.Title</h2>
-      <p>@BlogPost.PublishedAt.ToString("MMMM d, yyyy")</p>
+      <p>
+        <time datetime="@BlogPost.PublishedAt.ToString("yyyy-MM-dd")">@BlogPost.PublishedAt.ToString("MMMM d, yyyy")</time>
+        @if (BlogPost.ReadingTimeMinutes > 0)
+        {
+          <text> &middot; @BlogPost.ReadingTimeMinutes min read</text>
+        }
+      </p>
     </div>
     <div class="markdown-body">
       @((MarkupString)BlogPost.Content)
