@@ -9,45 +9,45 @@ footer {
   border-top: 1px solid var(--color-border);
   font-size: 0.85rem;
   color: var(--color-text-muted);
+}
 
-  & a {
-    transition: color 150ms ease-in-out, border-color 150ms ease-in-out;
+footer ::deep a {
+  transition: color 150ms ease-in-out, border-color 150ms ease-in-out;
+}
 
-    &:hover {
-      color: var(--color-accent);
-    }
-  }
+footer ::deep a:hover {
+  color: var(--color-accent);
+}
 
-  & .theme-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.25rem 0.65rem;
-    border-radius: 999px;
-    background-color: var(--color-background-soft);
-    border: 1px solid var(--color-border);
+.theme-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  background-color: var(--color-background-soft);
+  border: 1px solid var(--color-border);
+}
 
-    &:hover {
-      border-color: var(--color-accent);
+.theme-badge:hover {
+  border-color: var(--color-accent);
+}
 
-      & .status-dot {
-        background-color: var(--color-accent-secondary);
-      }
-    }
+.status-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background-color: var(--color-accent);
+  flex-shrink: 0;
+  transition: background-color 150ms ease-in-out;
+}
 
-    & .status-dot {
-      width: 0.5rem;
-      height: 0.5rem;
-      border-radius: 50%;
-      background-color: var(--color-accent);
-      flex-shrink: 0;
-      transition: background-color 150ms ease-in-out;
-    }
-  }
+.theme-badge:hover .status-dot {
+  background-color: var(--color-accent-secondary);
+}
 
-  & .footer-links {
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-  }
+.footer-links {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
 }
