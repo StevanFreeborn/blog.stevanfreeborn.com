@@ -312,6 +312,7 @@ class FilePostServiceTests
         IsPublished = true,
         PublishedAt = new DateTime(2021, 1, 1),
         Slug = "subdirectory",
+        ReadingTimeMinutes = 1,
       }
     ]);
   }
@@ -409,6 +410,7 @@ class FilePostServiceTests
         IsPublished = true,
         PublishedAt = new DateTime(2022, 1, 2),
         Slug = "another-valid-blog-post",
+        ReadingTimeMinutes = 1,
       },
       new Post
       {
@@ -417,6 +419,7 @@ class FilePostServiceTests
         IsPublished = true,
         PublishedAt = new DateTime(2021, 1, 1),
         Slug = "valid-blog-post",
+        ReadingTimeMinutes = 1,
       }
     ]);
   }
@@ -611,6 +614,7 @@ class FilePostServiceTests
       PublishedAt = new DateTime(2021, 1, 1),
       Slug = "slug",
       Content = "<h1 id=\"post-title\">Post Title</h1>\n<p>Post content</p>\n",
+      ReadingTimeMinutes = 1,
     });
   }
 }
