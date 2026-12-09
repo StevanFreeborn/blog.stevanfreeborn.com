@@ -8,6 +8,7 @@ record Post
   public DateTime PublishedAt { get; init; }
   public string Slug { get; init; } = string.Empty;
   public string OpenGraphImage { get; init; } = string.Empty;
+  public int ReadingTimeMinutes { get; init; }
 }
 
 record PostWithContent : Post

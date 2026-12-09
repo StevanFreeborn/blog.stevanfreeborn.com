@@ -1,6 +1,6 @@
 namespace Blog.Posts;
 
-class FilePostService(
+partial class FilePostService(
   IOptions<FilePostServiceOptions> options,
   IFileSystem fileSystem,
   ILogger<FilePostService> logger
@@ -44,6 +44,17 @@ class FilePostService(
     var metaContent = postMetadata?.Lines.ToString();
 
     return (metaContent, markDoc);
+  }
+
+  [System.Text.RegularExpressions.GeneratedRegex("<[^>]+>")]
+  private static partial System.Text.RegularExpressions.Regex HtmlTagRegex();
+
+  private static int CalculateReadingTimeMinutes(MarkdownDocument document)
+  {
+    var html = document.ToHtml(MarkdownPipeline);
+    var plainText = HtmlTagRegex().Replace(html, " ");
+    var wordCount = plainText.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length;
+    return Math.Max(1, (int)Math.Ceiling(wordCount / 225.0));
   }
 
   public async Task<List<Post>> GetPostsAsync()
@@ -92,6 +103,7 @@ class FilePostService(
         var finalPost = post with
         {
           Slug = _fileSystem.Path.GetFileName(subDirectory),
+          ReadingTimeMinutes = CalculateReadingTimeMinutes(document),
         };
 
         posts.Add(finalPost);
@@ -135,7 +147,8 @@ class FilePostService(
       var postWithContent = post with
       {
         Slug = slug,
-        Content = document.ToHtml(MarkdownPipeline)
+        Content = document.ToHtml(MarkdownPipeline),
+        ReadingTimeMinutes = CalculateReadingTimeMinutes(document),
       };
 
       return postWithContent;

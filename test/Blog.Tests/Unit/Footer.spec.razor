@@ -13,10 +13,12 @@
     footer.Should().NotBeNull();
 
     var navLinks = cut.FindAll("a");
-    navLinks.Count.Should().Be(3);
+    navLinks.Count.Should().Be(5);
 
-    var navLinkTexts = navLinks.Select(x => x.TextContent);
+    var navLinkTexts = navLinks.Select(x => x.TextContent.Trim());
 
+    navLinkTexts.Should().Contain("lavender-dimmed.nvim");
+    navLinkTexts.Should().Contain("RSS");
     navLinkTexts.Should().Contain("Code");
     navLinkTexts.Should().Contain("Terms");
     navLinkTexts.Should().Contain("Privacy");

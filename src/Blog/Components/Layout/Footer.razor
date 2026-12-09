@@ -1,7 +1,19 @@
 @namespace Blog.Components.Layout
 
 <footer>
-  <a href="https://github.com/StevanFreeborn/blog.stevanfreeborn.com">Code</a>
-  <NavLink href="/terms">Terms</NavLink>
-  <NavLink href="/privacy">Privacy</NavLink>
+  <a
+    class="theme-badge"
+    href="https://github.com/StevanFreeborn/lavender-dimmed.nvim"
+    target="_blank"
+    rel="noopener noreferrer"
+    title="Theme inspired by lavender-dimmed.nvim">
+    <span class="status-dot" aria-hidden="true"></span>
+    <span>lavender-dimmed.nvim</span>
+  </a>
+  <div class="footer-links">
+    <a href="/rss" target="_blank" rel="noopener noreferrer">RSS</a>
+    <a href="https://github.com/StevanFreeborn/blog.stevanfreeborn.com" target="_blank" rel="noopener noreferrer">Code</a>
+    <NavLink href="/terms">Terms</NavLink>
+    <NavLink href="/privacy">Privacy</NavLink>
+  </div>
 </footer>
