@@ -79,6 +79,7 @@ jobs:
     runs-on: ubuntu-latest
     needs: deploy
     env:
+      DOTNET_SYSTEM_GLOBALIZATION_INVARIANT: "1"
       STANDARD_SITE_PDS_URL: ${{ secrets.STANDARD_SITE_PDS_URL }}
       STANDARD_SITE_IDENTIFIER: ${{ secrets.STANDARD_SITE_IDENTIFIER }}
       STANDARD_SITE_APP_PASSWORD: ${{ secrets.STANDARD_SITE_APP_PASSWORD }}
