@@ -95,4 +95,16 @@ public class PostTests : BlogTest
       $"at://did:plc:testblogdid123456789/site.standard.document/{expectedTid}"
     );
   }
+
+  [Test]
+  public async Task Post_WhenNavigatedTo_ItShouldRenderCanonicalLink()
+  {
+    await Page.GotoAsync($"/{TestPostSlug}");
+    var link = Page.Locator("head link[rel='canonical']");
+
+    await Expect(link).ToHaveAttributeAsync(
+      "href",
+      $"https://blog.stevanfreeborn.com/{TestPostSlug}"
+    );
+  }
 }

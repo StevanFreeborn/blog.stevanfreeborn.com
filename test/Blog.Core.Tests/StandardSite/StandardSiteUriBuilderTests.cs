@@ -115,4 +115,32 @@ public class StandardSiteUriBuilderTests
 
     act.Should().Throw<FormatException>();
   }
+
+  [TestCase("")]
+  [TestCase("   ")]
+  [TestCase("/relative/path")]
+  [TestCase("ftp://blog.stevanfreeborn.com")]
+  public void TryBuildCanonicalUrl_WhenSiteUrlIsMissingOrInvalid_ItShouldReturnNull(string siteUrl)
+  {
+    var options = new StandardSiteOptions { SiteUrl = siteUrl };
+
+    StandardSiteUriBuilder.TryBuildCanonicalUrl(options).Should().BeNull();
+    StandardSiteUriBuilder.TryBuildCanonicalUrl(options, "my-post").Should().BeNull();
+  }
+
+  [TestCase("https://blog.stevanfreeborn.com", null, "https://blog.stevanfreeborn.com/")]
+  [TestCase("https://blog.stevanfreeborn.com/", "", "https://blog.stevanfreeborn.com/")]
+  [TestCase("https://blog.stevanfreeborn.com/", "/", "https://blog.stevanfreeborn.com/")]
+  [TestCase("https://blog.stevanfreeborn.com/", "my-post", "https://blog.stevanfreeborn.com/my-post")]
+  [TestCase("https://blog.stevanfreeborn.com", "/my-post/", "https://blog.stevanfreeborn.com/my-post")]
+  public void TryBuildCanonicalUrl_WhenSiteUrlIsValid_ItShouldNormalizeAndBuildUrl(
+    string siteUrl,
+    string? path,
+    string expected
+  )
+  {
+    var options = new StandardSiteOptions { SiteUrl = siteUrl };
+
+    StandardSiteUriBuilder.TryBuildCanonicalUrl(options, path).Should().Be(expected);
+  }
 }

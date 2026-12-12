@@ -29,6 +29,7 @@ public class BlogHostFactory<TProgram> : WebApplicationFactory<TProgram> where T
       {
         Did = "did:plc:testblogdid123456789",
         PublicationRkey = "3m2testpubrky",
+        SiteUrl = "https://blog.stevanfreeborn.com",
       };
       services.AddSingleton(Options.Create(standardSiteOptions));
     });

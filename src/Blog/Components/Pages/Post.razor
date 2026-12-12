@@ -14,12 +14,17 @@ else
   var title = $"{BlogPost.Title} - journal";
   var description = BlogPost.Lead;
   var documentUri = StandardSiteUriBuilder.TryBuildDocumentUri(StandardSiteOptions.Value, BlogPost);
+  var canonicalUrl = StandardSiteUriBuilder.TryBuildCanonicalUrl(StandardSiteOptions.Value, BlogPost.Slug);
 
   <PageTitle>@title</PageTitle>
 
   <HeadContent>
     <meta name="description" content="@description">
     <OpenGraph PageTitle="@title" Description="@description" Type="article" Image="@BlogPost.OpenGraphImage" />
+    @if (string.IsNullOrWhiteSpace(canonicalUrl) is false)
+    {
+      <link rel="canonical" href="@canonicalUrl" />
+    }
     @if (string.IsNullOrWhiteSpace(documentUri) is false)
     {
       <link rel="site.standard.document" href="@documentUri" />

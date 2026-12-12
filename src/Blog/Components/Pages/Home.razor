@@ -1,10 +1,19 @@
 ﻿@page "/"
+@inject IOptions<StandardSiteOptions> StandardSiteOptions
+
+@{
+  var canonicalUrl = StandardSiteUriBuilder.TryBuildCanonicalUrl(StandardSiteOptions.Value);
+}
 
 <PageTitle>@PageTitle</PageTitle>
 
 <HeadContent>
   <meta name="description" content="@Description" />
   <OpenGraph PageTitle="@PageTitle" Description="@Description" />
+  @if (string.IsNullOrWhiteSpace(canonicalUrl) is false)
+  {
+    <link rel="canonical" href="@canonicalUrl" />
+  }
 </HeadContent>
 
 <h2 class="sr-only">Posts</h2>

@@ -66,4 +66,31 @@ public static class StandardSiteUriBuilder
     var rkey = ResolveDocumentRkey(post);
     return BuildDocumentUri(options.Did, rkey);
   }
+
+  public static string? TryBuildCanonicalUrl(StandardSiteOptions options, string? path = null)
+  {
+    ArgumentNullException.ThrowIfNull(options);
+
+    if (string.IsNullOrWhiteSpace(options.SiteUrl))
+    {
+      return null;
+    }
+
+    var trimmedSiteUrl = options.SiteUrl.Trim();
+
+    if (
+      Uri.TryCreate(trimmedSiteUrl, UriKind.Absolute, out var uri) is false ||
+      (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)
+    )
+    {
+      return null;
+    }
+
+    var baseUrl = trimmedSiteUrl.TrimEnd('/');
+    var trimmedPath = path?.Trim('/');
+
+    return string.IsNullOrWhiteSpace(trimmedPath)
+      ? $"{baseUrl}/"
+      : $"{baseUrl}/{trimmedPath}";
+  }
 }
