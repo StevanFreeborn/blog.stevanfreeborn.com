@@ -353,22 +353,251 @@ public class StandardSiteSyncServiceTests
   }
 
   [Test]
-  public async Task SyncAsync_WhenCoverImageExceeds1Mb_ItShouldThrowHelpfulError()
+  public async Task SyncAsync_WhenCoverImageExceeds1Mb_ItShouldThrowBeforeMakingAnyHttpCalls()
   {
     var oversizedBytes = new byte[1_000_001];
     await CreatePostAsync("big-post", "Big", "Lead", true, "2026-08-28", "Body", oversizedBytes, ".png");
 
     using var mockHttp = new MockHttpMessageHandler();
-    MockSessionAndEmptyLists(mockHttp);
-    mockHttp
-      .When(HttpMethod.Post, $"{PdsUrl}/xrpc/com.atproto.repo.putRecord")
-      .Respond("application/json", $$"""{"uri":"at://{{Did}}/site.standard.publication/{{PubRkey}}","cid":"bafyreipub"}""");
-
+    // No HTTP expectations: pre-flight validation must fail before createSession.
     var service = new StandardSiteSyncService(new AtProtoClient(mockHttp.ToHttpClient()));
     var act = async () => await service.SyncAsync(CreateSyncOptions(publicationIconPath: null));
 
     await act.Should().ThrowAsync<InvalidOperationException>()
       .WithMessage("*optimize-images*");
+    mockHttp.VerifyNoOutstandingExpectation();
+  }
+
+  [Test]
+  public async Task SyncAsync_WhenDuplicateDocumentRkey_ItShouldThrowBeforeMakingAnyHttpCalls()
+  {
+    const string sharedRkey = "3m2customrky2";
+    await CreatePostAsync("first-post", "First", "Lead", true, "2026-08-28", "Body 1", standardDocumentRkey: sharedRkey);
+    await CreatePostAsync("second-post", "Second", "Lead", true, "2026-08-28", "Body 2", standardDocumentRkey: sharedRkey);
+
+    using var mockHttp = new MockHttpMessageHandler();
+    var service = new StandardSiteSyncService(new AtProtoClient(mockHttp.ToHttpClient()));
+    var act = async () => await service.SyncAsync(CreateSyncOptions(publicationIconPath: null));
+
+    await act.Should().ThrowAsync<InvalidOperationException>()
+      .WithMessage("*Duplicate*");
+    mockHttp.VerifyNoOutstandingExpectation();
+  }
+
+  [Test]
+  public async Task SyncAsync_WhenPublicationRkeyIsInvalidTid_ItShouldThrowBeforeMakingAnyHttpCalls()
+  {
+    await CreatePostAsync("valid-post", "Valid", "Lead", true, "2026-08-28", "Body");
+
+    using var mockHttp = new MockHttpMessageHandler();
+    var service = new StandardSiteSyncService(new AtProtoClient(mockHttp.ToHttpClient()));
+    var invalidOptions = CreateSyncOptions(publicationIconPath: null) with { PublicationRkey = "not-a-tid" };
+
+    var act = async () => await service.SyncAsync(invalidOptions);
+
+    await act.Should().ThrowAsync<FormatException>();
+    mockHttp.VerifyNoOutstandingExpectation();
+  }
+
+  [Test]
+  public async Task SyncAsync_WhenTitleExceedsLexiconGraphemeLimit_ItShouldThrowBeforeMakingAnyHttpCalls()
+  {
+    var longTitle = new string('a', 501);
+    await CreatePostAsync("long-title-post", longTitle, "Lead", true, "2026-08-28", "Body");
+
+    using var mockHttp = new MockHttpMessageHandler();
+    var service = new StandardSiteSyncService(new AtProtoClient(mockHttp.ToHttpClient()));
+
+    var act = async () => await service.SyncAsync(CreateSyncOptions(publicationIconPath: null));
+
+    await act.Should().ThrowAsync<InvalidOperationException>()
+      .WithMessage("*500 graphemes*");
+    mockHttp.VerifyNoOutstandingExpectation();
+  }
+
+  [Test]
+  public async Task SyncAsync_WhenPublicationIconOmittedAndExistingIconPresent_ItShouldPreserveIconAndSkipPut()
+  {
+    await CreatePostAsync("unchanged-post", "Unchanged", "Same lead", true, "2026-08-28", "Same body.");
+    var docRkey = AtProtoTid.FromPost(new DateTime(2026, 8, 28, 0, 0, 0, DateTimeKind.Utc), "unchanged-post");
+    var pubUri = StandardSiteUriBuilder.BuildPublicationUri(Did, PubRkey);
+
+    using var mockHttp = new MockHttpMessageHandler();
+    mockHttp
+      .Expect(HttpMethod.Post, $"{PdsUrl}/xrpc/com.atproto.server.createSession")
+      .Respond("application/json", $$"""{"did":"{{Did}}","handle":"stevan.bsky.social","accessJwt":"jwt","refreshJwt":"ref"}""");
+
+    mockHttp
+      .Expect(HttpMethod.Get, $"{PdsUrl}/xrpc/com.atproto.repo.listRecords")
+      .WithQueryString("collection", StandardSiteUriBuilder.PublicationCollection)
+      .Respond("application/json", $$"""
+        {
+          "records": [
+            {
+              "uri": "{{pubUri}}",
+              "cid": "bafyreipub",
+              "value": {
+                "$type": "site.standard.publication",
+                "url": "https://blog.stevanfreeborn.com",
+                "name": "journal",
+                "description": "A blog by Stevan Freeborn",
+                "icon": { "$type": "blob", "ref": { "$link": "bafkreiexistingiconcid" }, "mimeType": "image/png", "size": 1234 },
+                "preferences": { "showInDiscover": true }
+              }
+            }
+          ]
+        }
+        """);
+
+    mockHttp
+      .Expect(HttpMethod.Get, $"{PdsUrl}/xrpc/com.atproto.repo.listRecords")
+      .WithQueryString("collection", StandardSiteUriBuilder.DocumentCollection)
+      .Respond("application/json", $$"""
+        {
+          "records": [
+            {
+              "uri": "at://{{Did}}/site.standard.document/{{docRkey}}",
+              "cid": "bafyreidoc",
+              "value": {
+                "$type": "site.standard.document",
+                "site": "{{pubUri}}",
+                "path": "/unchanged-post",
+                "title": "Unchanged",
+                "description": "Same lead",
+                "publishedAt": "2026-08-28T00:00:00Z",
+                "textContent": "Same body."
+              }
+            }
+          ]
+        }
+        """);
+
+    var service = new StandardSiteSyncService(new AtProtoClient(mockHttp.ToHttpClient()));
+    var result = await service.SyncAsync(CreateSyncOptions(publicationIconPath: null));
+
+    result.PublicationAction.Should().Be(SyncAction.Skipped);
+    result.PublicationIconUploaded.Should().BeFalse();
+    mockHttp.VerifyNoOutstandingExpectation();
+  }
+
+  [Test]
+  public async Task SyncAsync_WhenCoverImageChanges_ItShouldUploadNewBlobAndSetUpdatedAt()
+  {
+    var oldCoverBytes = Encoding.UTF8.GetBytes("old-cover");
+    var oldCoverCid = AtProtoCid.ComputeRawCid(oldCoverBytes);
+    var newCoverBytes = Encoding.UTF8.GetBytes("new-cover");
+    var newCoverCid = AtProtoCid.ComputeRawCid(newCoverBytes);
+
+    await CreatePostAsync(
+      "cover-changed-post",
+      title: "Same Title",
+      lead: "Same lead",
+      isPublished: true,
+      publishedAt: "2026-08-28",
+      body: "Same body.",
+      coverBytes: newCoverBytes,
+      coverExtension: ".jpg"
+    );
+
+    var docRkey = AtProtoTid.FromPost(new DateTime(2026, 8, 28, 0, 0, 0, DateTimeKind.Utc), "cover-changed-post");
+    var pubUri = StandardSiteUriBuilder.BuildPublicationUri(Did, PubRkey);
+
+    using var mockHttp = new MockHttpMessageHandler();
+    mockHttp
+      .Expect(HttpMethod.Post, $"{PdsUrl}/xrpc/com.atproto.server.createSession")
+      .Respond("application/json", $$"""{"did":"{{Did}}","handle":"stevan.bsky.social","accessJwt":"jwt","refreshJwt":"ref"}""");
+    mockHttp
+      .Expect(HttpMethod.Get, $"{PdsUrl}/xrpc/com.atproto.repo.listRecords")
+      .WithQueryString("collection", StandardSiteUriBuilder.PublicationCollection)
+      .Respond("application/json", $$"""
+        {
+          "records": [
+            {
+              "uri": "{{pubUri}}",
+              "cid": "bafyreipub",
+              "value": {
+                "$type": "site.standard.publication",
+                "url": "https://blog.stevanfreeborn.com",
+                "name": "journal",
+                "description": "A blog by Stevan Freeborn",
+                "preferences": { "showInDiscover": true }
+              }
+            }
+          ]
+        }
+        """);
+    mockHttp
+      .Expect(HttpMethod.Get, $"{PdsUrl}/xrpc/com.atproto.repo.listRecords")
+      .WithQueryString("collection", StandardSiteUriBuilder.DocumentCollection)
+      .Respond("application/json", $$"""
+        {
+          "records": [
+            {
+              "uri": "at://{{Did}}/site.standard.document/{{docRkey}}",
+              "cid": "bafyreidoc",
+              "value": {
+                "$type": "site.standard.document",
+                "site": "{{pubUri}}",
+                "path": "/cover-changed-post",
+                "title": "Same Title",
+                "description": "Same lead",
+                "publishedAt": "2026-08-28T00:00:00Z",
+                "textContent": "Same body.",
+                "coverImage": { "$type": "blob", "ref": { "$link": "{{oldCoverCid}}" }, "mimeType": "image/jpeg", "size": {{oldCoverBytes.Length}} }
+              }
+            }
+          ]
+        }
+        """);
+    mockHttp
+      .Expect(HttpMethod.Post, $"{PdsUrl}/xrpc/com.atproto.repo.uploadBlob")
+      .With(req => req.Content?.Headers.ContentType?.MediaType == "image/jpeg")
+      .Respond("application/json", BlobResponseJson(newCoverCid, "image/jpeg", newCoverBytes.Length));
+
+    PutRecordRequest<DocumentRecord>? capturedDocPut = null;
+    mockHttp
+      .Expect(HttpMethod.Post, $"{PdsUrl}/xrpc/com.atproto.repo.putRecord")
+      .WithPartialContent(StandardSiteUriBuilder.DocumentCollection)
+      .With(req =>
+      {
+        var body = req.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+        capturedDocPut = JsonSerializer.Deserialize(body, AtProtoJsonContext.Default.PutRecordRequestDocumentRecord);
+        return true;
+      })
+      .Respond("application/json", $$"""{"uri":"at://{{Did}}/site.standard.document/{{docRkey}}","cid":"bafyreidoc2"}""");
+
+    var fixedTime = new FixedTimeProvider(new DateTimeOffset(2026, 12, 12, 7, 0, 0, TimeSpan.Zero));
+    var service = new StandardSiteSyncService(new AtProtoClient(mockHttp.ToHttpClient()), fixedTime);
+    var result = await service.SyncAsync(CreateSyncOptions(publicationIconPath: null));
+
+    result.Documents.Should().ContainSingle(x => x.Action == SyncAction.Updated && x.BlobUploaded);
+    capturedDocPut!.Record.CoverImage!.Ref.Link.Should().Be(newCoverCid);
+    capturedDocPut.Record.UpdatedAt.Should().Be("2026-12-12T07:00:00Z");
+    mockHttp.VerifyNoOutstandingExpectation();
+  }
+
+  [Test]
+  public async Task SyncAsync_WhenStandardDocumentRkeyOverridePresent_ItShouldUseOverrideRkey()
+  {
+    const string overrideRkey = "3m2customrky2";
+    await CreatePostAsync("override-post", "Title", "Lead", true, "2026-08-28", "Body", standardDocumentRkey: overrideRkey);
+
+    using var mockHttp = new MockHttpMessageHandler();
+    MockSessionAndEmptyLists(mockHttp);
+    mockHttp
+      .Expect(HttpMethod.Post, $"{PdsUrl}/xrpc/com.atproto.repo.putRecord")
+      .WithPartialContent(StandardSiteUriBuilder.PublicationCollection)
+      .Respond("application/json", $$"""{"uri":"at://{{Did}}/site.standard.publication/{{PubRkey}}","cid":"bafyreipub"}""");
+    mockHttp
+      .Expect(HttpMethod.Post, $"{PdsUrl}/xrpc/com.atproto.repo.putRecord")
+      .WithPartialContent($"\"rkey\":\"{overrideRkey}\"")
+      .Respond("application/json", $$"""{"uri":"at://{{Did}}/site.standard.document/{{overrideRkey}}","cid":"bafyreidoc"}""");
+
+    var service = new StandardSiteSyncService(new AtProtoClient(mockHttp.ToHttpClient()));
+    var result = await service.SyncAsync(CreateSyncOptions(publicationIconPath: null));
+
+    result.Documents.Should().ContainSingle(x => x.Rkey == overrideRkey);
+    mockHttp.VerifyNoOutstandingExpectation();
   }
 
   private StandardSiteSyncOptions CreateSyncOptions(string? publicationIconPath, bool dryRun = false) =>
@@ -395,7 +624,8 @@ public class StandardSiteSyncServiceTests
     string publishedAt,
     string body,
     byte[]? coverBytes = null,
-    string coverExtension = ".jpg"
+    string coverExtension = ".jpg",
+    string? standardDocumentRkey = null
   )
   {
     var postDir = Path.Combine(_postsDir, slug);
@@ -413,13 +643,20 @@ public class StandardSiteSyncServiceTests
         """;
     }
 
+    var rkeyLine = string.IsNullOrWhiteSpace(standardDocumentRkey)
+      ? string.Empty
+      : $"""
+        ,
+          "standardDocumentRkey": "{standardDocumentRkey}"
+        """;
+
     var markdown = $$"""
       ```json meta
       {
         "title": "{{title}}",
         "lead": "{{lead}}",
         "isPublished": {{(isPublished ? "true" : "false")}},
-        "publishedAt": "{{publishedAt}}"{{openGraphLine}}
+        "publishedAt": "{{publishedAt}}"{{openGraphLine}}{{rkeyLine}}
       }
       ```
 

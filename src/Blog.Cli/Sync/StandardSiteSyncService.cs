@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 
 using Blog.Cli.AtProto;
 using Blog.Core.StandardSite;
@@ -12,6 +13,10 @@ public sealed class StandardSiteSyncService(
 )
 {
   public const int MaxBlobBytes = 1_000_000;
+  public const int MaxTitleGraphemes = 500;
+  public const int MaxTitleBytes = 5_000;
+  public const int MaxDescriptionGraphemes = 3_000;
+  public const int MaxDescriptionBytes = 30_000;
 
   private readonly IAtProtoClient _atProtoClient = atProtoClient ?? throw new ArgumentNullException(nameof(atProtoClient));
   private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
@@ -22,7 +27,8 @@ public sealed class StandardSiteSyncService(
   )
   {
     ArgumentNullException.ThrowIfNull(options);
-    ValidateOptions(options);
+
+    var plan = await PrepareSyncPlanAsync(options, cancellationToken);
 
     var session = await _atProtoClient.CreateSessionAsync(
       options.PdsUrl,
@@ -54,33 +60,25 @@ public sealed class StandardSiteSyncService(
       options,
       session.Did,
       session.AccessJwt,
-      publicationByRkey.GetValueOrDefault(options.PublicationRkey.Trim()),
+      plan.PublicationIcon,
+      publicationByRkey.GetValueOrDefault(plan.PublicationRkey),
       cancellationToken
     );
 
-    var parsedPosts = await LoadPublishedPostsAsync(options.PostsDirectory, cancellationToken);
-    var seenRkeys = new HashSet<string>(StringComparer.Ordinal);
-    var documentResults = new List<DocumentSyncItem>(parsedPosts.Count);
+    var documentResults = new List<DocumentSyncItem>(plan.Documents.Count);
+    var localRkeys = new HashSet<string>(plan.Documents.Count, StringComparer.Ordinal);
 
-    foreach (var parsedPost in parsedPosts)
+    foreach (var docPlan in plan.Documents)
     {
-      var rkey = StandardSiteUriBuilder.ResolveDocumentRkey(parsedPost.Post);
-
-      if (seenRkeys.Add(rkey) is false)
-      {
-        throw new InvalidOperationException(
-          $"Duplicate Standard.site document rkey '{rkey}' detected for post '{parsedPost.Post.Slug}'."
-        );
-      }
+      localRkeys.Add(docPlan.Rkey);
 
       var result = await ReconcileDocumentAsync(
         options,
         session.Did,
         session.AccessJwt,
         publicationUri,
-        rkey,
-        parsedPost,
-        documentByRkey.GetValueOrDefault(rkey),
+        docPlan,
+        documentByRkey.GetValueOrDefault(docPlan.Rkey),
         cancellationToken
       );
 
@@ -90,7 +88,7 @@ public sealed class StandardSiteSyncService(
     var orphaned = existingDocuments
       .Where(entry =>
         string.Equals(entry.Value.Site, publicationUri, StringComparison.Ordinal) &&
-        seenRkeys.Contains(entry.Rkey) is false
+        localRkeys.Contains(entry.Rkey) is false
       )
       .Select(entry => new OrphanedRecordItem(
         entry.Rkey,
@@ -112,22 +110,35 @@ public sealed class StandardSiteSyncService(
     };
   }
 
-  private async Task<(string publicationUri, SyncAction action, bool iconUploaded)> ReconcilePublicationAsync(
+  private static async Task<PreparedSyncPlan> PrepareSyncPlanAsync(
     StandardSiteSyncOptions options,
-    string did,
-    string accessJwt,
-    RecordEntry<PublicationRecord>? existing,
     CancellationToken cancellationToken
   )
   {
-    var rkey = options.PublicationRkey.Trim();
-    var publicationUri = StandardSiteUriBuilder.BuildPublicationUri(did, rkey);
-    var normalizedUrl = options.SiteUrl.Trim().TrimEnd('/');
-    var normalizedDescription = NormalizeOptional(options.PublicationDescription);
+    ValidateOptions(options);
 
-    BlobRef? iconBlob = null;
-    string? expectedIconCid = null;
-    var iconUploaded = false;
+    var publicationRkey = options.PublicationRkey.Trim();
+
+    if (AtProtoTid.IsValid(publicationRkey) is false)
+    {
+      throw new FormatException(
+        $"Invalid publication rkey '{options.PublicationRkey}'. Expected a 13-character ATProto TID."
+      );
+    }
+
+    ValidateLexiconString(options.PublicationName, MaxTitleGraphemes, MaxTitleBytes, "publication name");
+
+    if (string.IsNullOrWhiteSpace(options.PublicationDescription) is false)
+    {
+      ValidateLexiconString(
+        options.PublicationDescription.Trim(),
+        MaxDescriptionGraphemes,
+        MaxDescriptionBytes,
+        "publication description"
+      );
+    }
+
+    PreparedBlob? publicationIcon = null;
 
     if (string.IsNullOrWhiteSpace(options.PublicationIconPath) is false)
     {
@@ -148,24 +159,109 @@ public sealed class StandardSiteSyncService(
         );
       }
 
-      expectedIconCid = AtProtoCid.ComputeRawCid(iconBytes);
+      var iconMimeType = GetMimeType(options.PublicationIconPath);
+      var iconCid = AtProtoCid.ComputeRawCid(iconBytes);
+      publicationIcon = new PreparedBlob(iconBytes, iconMimeType, iconCid);
+    }
 
-      if (string.Equals(existing?.Value.Icon?.Ref.Link, expectedIconCid, StringComparison.Ordinal))
+    var parsedPosts = await LoadPublishedPostsAsync(options.PostsDirectory, cancellationToken);
+    var seenRkeys = new HashSet<string>(StringComparer.Ordinal);
+    var documents = new List<PreparedDocument>(parsedPosts.Count);
+
+    foreach (var parsedPost in parsedPosts)
+    {
+      var post = parsedPost.Post;
+      var rkey = StandardSiteUriBuilder.ResolveDocumentRkey(post);
+
+      if (seenRkeys.Add(rkey) is false)
+      {
+        throw new InvalidOperationException(
+          $"Duplicate Standard.site document rkey '{rkey}' detected for post '{post.Slug}'."
+        );
+      }
+
+      ValidateLexiconString(post.Title, MaxTitleGraphemes, MaxTitleBytes, $"title for post '{post.Slug}'");
+
+      if (string.IsNullOrWhiteSpace(post.Lead) is false)
+      {
+        ValidateLexiconString(post.Lead.Trim(), MaxDescriptionGraphemes, MaxDescriptionBytes, $"description for post '{post.Slug}'");
+      }
+
+      PreparedBlob? coverImage = null;
+
+      if (string.IsNullOrWhiteSpace(post.OpenGraphImage) is false)
+      {
+        var relativeImagePath = post.OpenGraphImage
+          .TrimStart('/')
+          .Replace('/', Path.DirectorySeparatorChar);
+        var imagePath = Path.Combine(options.WwwrootDirectory, relativeImagePath);
+
+        if (File.Exists(imagePath) is false)
+        {
+          throw new FileNotFoundException(
+            $"Cover image '{post.OpenGraphImage}' for post '{post.Slug}' was not found at '{imagePath}'.",
+            imagePath
+          );
+        }
+
+        var imageBytes = await File.ReadAllBytesAsync(imagePath, cancellationToken);
+
+        if (imageBytes.Length > MaxBlobBytes)
+        {
+          throw new InvalidOperationException(
+            $"Cover image '{imagePath}' for post '{post.Slug}' is {imageBytes.Length:N0} bytes, exceeding the {MaxBlobBytes:N0} byte Standard.site limit. Run 'optimize-images' first."
+          );
+        }
+
+        var mimeType = GetMimeType(imagePath);
+        var cid = AtProtoCid.ComputeRawCid(imageBytes);
+        coverImage = new PreparedBlob(imageBytes, mimeType, cid);
+      }
+
+      documents.Add(new PreparedDocument(rkey, parsedPost, coverImage));
+    }
+
+    return new PreparedSyncPlan(publicationRkey, publicationIcon, documents);
+  }
+
+  private async Task<(string publicationUri, SyncAction action, bool iconUploaded)> ReconcilePublicationAsync(
+    StandardSiteSyncOptions options,
+    string did,
+    string accessJwt,
+    PreparedBlob? preparedIcon,
+    RecordEntry<PublicationRecord>? existing,
+    CancellationToken cancellationToken
+  )
+  {
+    var rkey = options.PublicationRkey.Trim();
+    var publicationUri = StandardSiteUriBuilder.BuildPublicationUri(did, rkey);
+    var normalizedUrl = options.SiteUrl.Trim().TrimEnd('/');
+    var normalizedDescription = NormalizeOptional(options.PublicationDescription);
+
+    BlobRef? iconBlob = existing?.Value.Icon;
+    string? expectedIconCid = existing?.Value.Icon?.Ref.Link;
+    var iconUploaded = false;
+
+    if (preparedIcon is not null)
+    {
+      expectedIconCid = preparedIcon.Cid;
+
+      if (string.Equals(existing?.Value.Icon?.Ref.Link, preparedIcon.Cid, StringComparison.Ordinal))
       {
         iconBlob = existing!.Value.Icon;
       }
       else
       {
         iconUploaded = true;
+        iconBlob = null;
 
         if (options.DryRun is false)
         {
-          var mimeType = GetMimeType(options.PublicationIconPath);
           iconBlob = await _atProtoClient.UploadBlobAsync(
             options.PdsUrl,
             accessJwt,
-            iconBytes,
-            mimeType,
+            preparedIcon.Bytes,
+            preparedIcon.MimeType,
             cancellationToken
           );
         }
@@ -216,13 +312,14 @@ public sealed class StandardSiteSyncService(
     string did,
     string accessJwt,
     string publicationUri,
-    string rkey,
-    ParsedPost parsedPost,
+    PreparedDocument docPlan,
     RecordEntry<DocumentRecord>? existing,
     CancellationToken cancellationToken
   )
   {
+    var parsedPost = docPlan.ParsedPost;
     var post = parsedPost.Post;
+    var rkey = docPlan.Rkey;
     var docUri = StandardSiteUriBuilder.BuildDocumentUri(did, rkey);
     var path = $"/{post.Slug}";
     var description = NormalizeOptional(post.Lead);
@@ -233,33 +330,11 @@ public sealed class StandardSiteSyncService(
     string? expectedCoverCid = null;
     var blobUploaded = false;
 
-    if (string.IsNullOrWhiteSpace(post.OpenGraphImage) is false)
+    if (docPlan.CoverImage is not null)
     {
-      var relativeImagePath = post.OpenGraphImage
-        .TrimStart('/')
-        .Replace('/', Path.DirectorySeparatorChar);
-      var imagePath = Path.Combine(options.WwwrootDirectory, relativeImagePath);
+      expectedCoverCid = docPlan.CoverImage.Cid;
 
-      if (File.Exists(imagePath) is false)
-      {
-        throw new FileNotFoundException(
-          $"Cover image '{post.OpenGraphImage}' for post '{post.Slug}' was not found at '{imagePath}'.",
-          imagePath
-        );
-      }
-
-      var imageBytes = await File.ReadAllBytesAsync(imagePath, cancellationToken);
-
-      if (imageBytes.Length > MaxBlobBytes)
-      {
-        throw new InvalidOperationException(
-          $"Cover image '{imagePath}' for post '{post.Slug}' is {imageBytes.Length:N0} bytes, exceeding the {MaxBlobBytes:N0} byte Standard.site limit. Run 'optimize-images' first."
-        );
-      }
-
-      expectedCoverCid = AtProtoCid.ComputeRawCid(imageBytes);
-
-      if (string.Equals(existing?.Value.CoverImage?.Ref.Link, expectedCoverCid, StringComparison.Ordinal))
+      if (string.Equals(existing?.Value.CoverImage?.Ref.Link, docPlan.CoverImage.Cid, StringComparison.Ordinal))
       {
         coverBlob = existing!.Value.CoverImage;
       }
@@ -269,12 +344,11 @@ public sealed class StandardSiteSyncService(
 
         if (options.DryRun is false)
         {
-          var mimeType = GetMimeType(imagePath);
           coverBlob = await _atProtoClient.UploadBlobAsync(
             options.PdsUrl,
             accessJwt,
-            imageBytes,
-            mimeType,
+            docPlan.CoverImage.Bytes,
+            docPlan.CoverImage.MimeType,
             cancellationToken
           );
         }
@@ -468,6 +542,32 @@ public sealed class StandardSiteSyncService(
     };
   }
 
+  private static void ValidateLexiconString(
+    string value,
+    int maxGraphemes,
+    int maxUtf8Bytes,
+    string fieldName
+  )
+  {
+    var graphemeCount = new StringInfo(value).LengthInTextElements;
+
+    if (graphemeCount > maxGraphemes)
+    {
+      throw new InvalidOperationException(
+        $"Standard.site {fieldName} is {graphemeCount} graphemes, exceeding the lexicon limit of {maxGraphemes} graphemes."
+      );
+    }
+
+    var byteCount = Encoding.UTF8.GetByteCount(value);
+
+    if (byteCount > maxUtf8Bytes)
+    {
+      throw new InvalidOperationException(
+        $"Standard.site {fieldName} is {byteCount} UTF-8 bytes, exceeding the lexicon limit of {maxUtf8Bytes} bytes."
+      );
+    }
+  }
+
   private static void ValidateOptions(StandardSiteSyncOptions options)
   {
     ArgumentException.ThrowIfNullOrWhiteSpace(options.PdsUrl);
@@ -479,4 +579,12 @@ public sealed class StandardSiteSyncService(
     ArgumentException.ThrowIfNullOrWhiteSpace(options.PostsDirectory);
     ArgumentException.ThrowIfNullOrWhiteSpace(options.WwwrootDirectory);
   }
+
+  private sealed record PreparedBlob(byte[] Bytes, string MimeType, string Cid);
+  private sealed record PreparedDocument(string Rkey, ParsedPost ParsedPost, PreparedBlob? CoverImage);
+  private sealed record PreparedSyncPlan(
+    string PublicationRkey,
+    PreparedBlob? PublicationIcon,
+    List<PreparedDocument> Documents
+  );
 }
