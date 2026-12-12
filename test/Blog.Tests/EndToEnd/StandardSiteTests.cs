@@ -17,7 +17,7 @@ public class StandardSiteTests : BlogTest
   [Test]
   public async Task WellKnownPublication_WhenUnconfigured_ItShouldReturnNotFound()
   {
-    using var factory = new UnconfiguredStandardSiteHostFactory();
+    await using var factory = new UnconfiguredStandardSiteHostFactory();
     using var client = new HttpClient { BaseAddress = new Uri(factory.ServerAddress) };
 
     var response = await client.GetAsync("/.well-known/site.standard.publication");
@@ -28,7 +28,7 @@ public class StandardSiteTests : BlogTest
   [Test]
   public async Task PostPage_WhenDidSetWithoutPublicationRkey_ItShouldNotRenderStandardSiteDocumentLink()
   {
-    using var factory = new PartialStandardSiteHostFactory();
+    await using var factory = new PartialStandardSiteHostFactory();
     using var client = new HttpClient { BaseAddress = new Uri(factory.ServerAddress) };
 
     var html = await client.GetStringAsync("/test-blog");
