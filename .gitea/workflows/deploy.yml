@@ -13,8 +13,6 @@ on:
       - "docker-compose.dev.yml"
       - "docker-compose.prod.yml"
       - "**/*/README.md"
-      - "**/*/Dockerfile"
-      - "scripts/**"
 jobs:
   build:
     name: Build and push Docker image
@@ -73,48 +71,44 @@ jobs:
           key: ${{ secrets.SSH_KEY }}
           script: |
             chmod +x blog.stevanfreeborn.com/deploy.ps1
-            sudo pwsh ./blog.stevanfreeborn.com/deploy.ps1 '${{ needs.build.outputs.version }}' '${{ secrets.STANDARD_SITE_DID }}' '${{ secrets.STANDARD_SITE_PUBLICATION_RKEY }}'
+            sudo pwsh ./blog.stevanfreeborn.com/deploy.ps1 '${{ needs.build.outputs.version }}' '${{ vars.STANDARD_SITE_DID || secrets.STANDARD_SITE_DID }}' '${{ vars.STANDARD_SITE_PUBLICATION_RKEY || secrets.STANDARD_SITE_PUBLICATION_RKEY }}' '${{ vars.STANDARD_SITE_URL || secrets.STANDARD_SITE_URL }}'
   sync:
     name: Sync Standard.site records
     runs-on: ubuntu-latest
     needs: deploy
     env:
-      DOTNET_SYSTEM_GLOBALIZATION_INVARIANT: "1"
-      STANDARD_SITE_PDS_URL: ${{ secrets.STANDARD_SITE_PDS_URL }}
-      STANDARD_SITE_IDENTIFIER: ${{ secrets.STANDARD_SITE_IDENTIFIER }}
+      STANDARD_SITE_PDS_URL: ${{ vars.STANDARD_SITE_PDS_URL || secrets.STANDARD_SITE_PDS_URL }}
+      STANDARD_SITE_IDENTIFIER: ${{ vars.STANDARD_SITE_IDENTIFIER || secrets.STANDARD_SITE_IDENTIFIER }}
       STANDARD_SITE_APP_PASSWORD: ${{ secrets.STANDARD_SITE_APP_PASSWORD }}
-      STANDARD_SITE_PUBLICATION_RKEY: ${{ secrets.STANDARD_SITE_PUBLICATION_RKEY }}
-      STANDARD_SITE_URL: ${{ secrets.STANDARD_SITE_URL }}
+      STANDARD_SITE_PUBLICATION_RKEY: ${{ vars.STANDARD_SITE_PUBLICATION_RKEY || secrets.STANDARD_SITE_PUBLICATION_RKEY }}
+      STANDARD_SITE_URL: ${{ vars.STANDARD_SITE_URL || secrets.STANDARD_SITE_URL }}
     steps:
-      - name: Check Standard.site configuration
-        id: check
+      - name: Verify Standard.site configuration
         shell: bash
         run: |
-          if [ -z "$STANDARD_SITE_PDS_URL" ] || [ -z "$STANDARD_SITE_IDENTIFIER" ] || [ -z "$STANDARD_SITE_APP_PASSWORD" ] || [ -z "$STANDARD_SITE_PUBLICATION_RKEY" ]; then
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
-            echo "Standard.site secrets not configured; skipping PDS sync."
-          else
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          missing=()
+          [ -z "$STANDARD_SITE_PDS_URL" ] && missing+=("STANDARD_SITE_PDS_URL")
+          [ -z "$STANDARD_SITE_IDENTIFIER" ] && missing+=("STANDARD_SITE_IDENTIFIER")
+          [ -z "$STANDARD_SITE_APP_PASSWORD" ] && missing+=("STANDARD_SITE_APP_PASSWORD")
+          [ -z "$STANDARD_SITE_PUBLICATION_RKEY" ] && missing+=("STANDARD_SITE_PUBLICATION_RKEY")
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "Missing required Standard.site configuration variable(s)/secret(s): ${missing[*]}"
+            exit 1
           fi
       - name: Checkout repository
-        if: steps.check.outputs.enabled == 'true'
         uses: actions/checkout@v7
       - name: Setup .NET
-        if: steps.check.outputs.enabled == 'true'
         uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 11.0.x
       - name: Install Native AOT dependencies
-        if: steps.check.outputs.enabled == 'true'
         shell: bash
         run: |
           apt-get update
           apt-get install -y clang zlib1g-dev
       - name: Publish Blog.Cli (Native AOT)
-        if: steps.check.outputs.enabled == 'true'
         run: dotnet publish src/Blog.Cli/Blog.Cli.csproj -c Release -r linux-x64 -o ./cli-publish
       - name: Sync Standard.site records to PDS
-        if: steps.check.outputs.enabled == 'true'
         run: |
           ./cli-publish/Blog.Cli sync \
             --posts-dir ./src/Blog/wwwroot/posts \

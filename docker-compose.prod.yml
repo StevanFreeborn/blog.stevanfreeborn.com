@@ -12,3 +12,4 @@ services:
       - FilePostServiceOptions__PostsDirectory=wwwroot/posts
       - StandardSite__Did=${StandardSite__Did:-}
       - StandardSite__PublicationRkey=${StandardSite__PublicationRkey:-}
+      - StandardSite__SiteUrl=${StandardSite__SiteUrl:-}

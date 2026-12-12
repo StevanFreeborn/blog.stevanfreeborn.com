@@ -12,7 +12,8 @@ function StartContainer
     [string]$dockerTag,
     [int]$hostPort,
     [string]$standardSiteDid,
-    [string]$standardSitePublicationRkey
+    [string]$standardSitePublicationRkey,
+    [string]$standardSiteUrl
   )
 
   $containerName = "blog.stevanfreeborn.com.$containerColor"
@@ -32,6 +33,11 @@ function StartContainer
   if (-not [string]::IsNullOrWhiteSpace($standardSitePublicationRkey))
   {
     $dockerArgs += @("--env", "StandardSite__PublicationRkey=$standardSitePublicationRkey")
+  }
+
+  if (-not [string]::IsNullOrWhiteSpace($standardSiteUrl))
+  {
+    $dockerArgs += @("--env", "StandardSite__SiteUrl=$standardSiteUrl")
   }
 
   $dockerArgs += $dockerTag
@@ -109,6 +115,7 @@ function UpdateNginxConfig
 $version = $args[0];
 $standardSiteDid = $args[1];
 $standardSitePublicationRkey = $args[2];
+$standardSiteUrl = $args[3];
 
 if ($null -eq $version) 
 {
@@ -160,7 +167,7 @@ else
 
 Write-Host "Deploying to $targetColor container on port $targetPort."
 
-StartContainer -containerColor $targetColor -dockerTag $dockerTag -hostPort $targetPort -standardSiteDid $standardSiteDid -standardSitePublicationRkey $standardSitePublicationRkey
+StartContainer -containerColor $targetColor -dockerTag $dockerTag -hostPort $targetPort -standardSiteDid $standardSiteDid -standardSitePublicationRkey $standardSitePublicationRkey -standardSiteUrl $standardSiteUrl
 
 Write-Host "$targetColor container is running."
 

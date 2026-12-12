@@ -12,8 +12,6 @@ on:
       - 'docker-compose.dev.yml'
       - 'docker-compose.prod.yml'
       - '**/*/README.md'
-      - '**/*/Dockerfile'
-      - 'scripts/**'
 jobs:
   run_tests:
     name: Run tests
@@ -49,6 +47,11 @@ jobs:
           apt-get install -y clang zlib1g-dev
       - name: Verify Blog.Cli Native AOT publish
         run: dotnet publish src/Blog.Cli/Blog.Cli.csproj -c Release -r linux-x64 -o ./cli-aot-check
+      - name: Smoke-test Blog.Cli Native AOT binary
+        run: |
+          ./cli-aot-check/Blog.Cli tid
+          ./cli-aot-check/Blog.Cli tid --posts-dir ./src/Blog/wwwroot/posts
+          ./cli-aot-check/Blog.Cli optimize-images --posts-dir ./src/Blog/wwwroot/posts --dry-run
       - name: Install playwright dependencies
         shell: pwsh
         run: ./test/Blog.Tests/bin/Debug/net11.0/playwright.ps1 install-deps
