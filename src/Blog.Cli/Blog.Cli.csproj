@@ -24,10 +24,4 @@
     <PackageReference Include="System.CommandLine" Version="3.0.1" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Content Include="appsettings.json" Condition="Exists('appsettings.json')">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Content>
-  </ItemGroup>
-
 </Project>
