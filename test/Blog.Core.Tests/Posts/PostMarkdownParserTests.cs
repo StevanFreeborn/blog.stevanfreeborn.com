@@ -78,4 +78,92 @@ public class PostMarkdownParserTests
       ```
       """, "slug").Should().BeNull();
   }
+
+  [Test]
+  public void ParseMetadata_WhenValidMarkdown_ItShouldReturnPostWithSlugAndReadingTimeMinutes()
+  {
+    const string markdown = """
+      ```json meta
+      {
+        "title": "Metadata Only",
+        "lead": "Fast list parsing",
+        "isPublished": true,
+        "publishedAt": "2026-08-28",
+        "openGraphImage": "posts/meta-only/og.jpg"
+      }
+      ```
+
+      # Title
+
+      Some body copy for word count calculation.
+      """;
+
+    var post = PostMarkdownParser.ParseMetadata(markdown, "meta-only");
+
+    post.Should().NotBeNull();
+    post!.Title.Should().Be("Metadata Only");
+    post.Slug.Should().Be("meta-only");
+    post.ReadingTimeMinutes.Should().Be(1);
+    post.OpenGraphImage.Should().Be("posts/meta-only/og.jpg");
+  }
+
+  [Test]
+  public void ParseMetadata_WhenNoMetadataOrEmptyBody_ItShouldReturnNull()
+  {
+    PostMarkdownParser.ParseMetadata("", "slug").Should().BeNull();
+    PostMarkdownParser.ParseMetadata("# No meta", "slug").Should().BeNull();
+  }
+
+  [Test]
+  public void Parse_WhenIncludePlainTextIsFalse_ItShouldRenderHtmlAndLeavePlainTextEmpty()
+  {
+    const string markdown = """
+      ```json meta
+      {
+        "title": "Html Only",
+        "lead": "Lead",
+        "isPublished": true,
+        "publishedAt": "2026-08-28"
+      }
+      ```
+
+      # Heading One
+
+      Paragraph text here.
+      """;
+
+    var parsed = PostMarkdownParser.Parse(markdown, "html-only", includeHtml: true, includePlainText: false);
+
+    parsed.Should().NotBeNull();
+    parsed!.Post.ReadingTimeMinutes.Should().Be(1);
+    parsed.HtmlContent.Should().Contain("<h1 id=\"heading-one\">Heading One</h1>");
+    parsed.PlainText.Should().BeEmpty();
+  }
+
+  [Test]
+  public void Parse_WhenIncludeHtmlIsFalse_ItShouldRenderPlainTextAndLeaveHtmlEmpty()
+  {
+    const string markdown = """
+      ```json meta
+      {
+        "title": "PlainText Only",
+        "lead": "Lead",
+        "isPublished": true,
+        "publishedAt": "2026-08-28"
+      }
+      ```
+
+      # Heading One
+
+      This is a [link](https://example.com).
+      """;
+
+    var parsed = PostMarkdownParser.Parse(markdown, "plain-only", includeHtml: false, includePlainText: true);
+
+    parsed.Should().NotBeNull();
+    parsed!.Post.ReadingTimeMinutes.Should().Be(1);
+    parsed.HtmlContent.Should().BeEmpty();
+    parsed.PlainText.Should().Contain("Heading One");
+    parsed.PlainText.Should().Contain("This is a link.");
+  }
 }

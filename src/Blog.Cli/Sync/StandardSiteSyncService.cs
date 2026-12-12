@@ -435,7 +435,12 @@ public sealed class StandardSiteSyncService(
 
       var markdownText = await File.ReadAllTextAsync(indexPath, cancellationToken);
       var slug = Path.GetFileName(subDirectory);
-      var parsed = PostMarkdownParser.Parse(markdownText, slug);
+      var parsed = PostMarkdownParser.Parse(
+        markdownText,
+        slug,
+        includeHtml: false,
+        includePlainText: true
+      );
 
       if (parsed is null || parsed.Post.IsPublished is false)
       {
