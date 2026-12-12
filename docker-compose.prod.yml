@@ -3,10 +3,12 @@ services:
   blog:
     build:
       target: production-stage
-      context: ./src/Blog/
-      dockerfile: Dockerfile
+      context: ./src
+      dockerfile: Blog/Dockerfile
     ports:
       - 8080
     restart: always
     environment:
       - FilePostServiceOptions__PostsDirectory=wwwroot/posts
+      - StandardSite__Did=${StandardSite__Did:-}
+      - StandardSite__PublicationRkey=${StandardSite__PublicationRkey:-}
