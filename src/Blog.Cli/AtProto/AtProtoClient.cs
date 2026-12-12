@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
@@ -5,9 +6,28 @@ using System.Text.Json.Serialization.Metadata;
 
 namespace Blog.Cli.AtProto;
 
-public sealed class AtProtoClient(HttpClient httpClient) : IAtProtoClient
+public sealed class AtProtoClient : IAtProtoClient
 {
-  private readonly HttpClient _httpClient = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
+  private static readonly TimeSpan DefaultBaseRetryDelay = TimeSpan.FromMilliseconds(500);
+  private static readonly TimeSpan MaxRetryDelay = TimeSpan.FromSeconds(30);
+
+  private readonly HttpClient _httpClient;
+  private readonly int _maxRetries;
+  private readonly TimeSpan _baseRetryDelay;
+
+  public AtProtoClient(
+    HttpClient httpClient,
+    int maxRetries = 3,
+    TimeSpan? baseRetryDelay = null
+  )
+  {
+    ArgumentNullException.ThrowIfNull(httpClient);
+    ArgumentOutOfRangeException.ThrowIfNegative(maxRetries);
+
+    _httpClient = httpClient;
+    _maxRetries = maxRetries;
+    _baseRetryDelay = baseRetryDelay ?? DefaultBaseRetryDelay;
+  }
 
   public async Task<CreateSessionResponse> CreateSessionAsync(
     string pdsUrl,
@@ -21,12 +41,14 @@ public sealed class AtProtoClient(HttpClient httpClient) : IAtProtoClient
     var payload = new CreateSessionRequest(identifier, appPassword);
     var json = JsonSerializer.Serialize(payload, AtProtoJsonContext.Default.CreateSessionRequest);
 
-    using var request = new HttpRequestMessage(HttpMethod.Post, url)
-    {
-      Content = new StringContent(json, Encoding.UTF8, "application/json"),
-    };
+    using var response = await SendWithRetryAsync(
+      () => new HttpRequestMessage(HttpMethod.Post, url)
+      {
+        Content = new StringContent(json, Encoding.UTF8, "application/json"),
+      },
+      cancellationToken
+    );
 
-    using var response = await _httpClient.SendAsync(request, cancellationToken);
     return await ReadResponseAsync(response, AtProtoJsonContext.Default.CreateSessionResponse, cancellationToken);
   }
 
@@ -55,8 +77,13 @@ public sealed class AtProtoClient(HttpClient httpClient) : IAtProtoClient
         queryBuilder.Append($"&cursor={Uri.EscapeDataString(cursor)}");
       }
 
-      using var request = new HttpRequestMessage(HttpMethod.Get, queryBuilder.ToString());
-      using var response = await _httpClient.SendAsync(request, cancellationToken);
+      var pageUrl = queryBuilder.ToString();
+
+      using var response = await SendWithRetryAsync(
+        () => new HttpRequestMessage(HttpMethod.Get, pageUrl),
+        cancellationToken
+      );
+
       var page = await ReadResponseAsync(response, responseTypeInfo, cancellationToken);
 
       results.AddRange(page.Records);
@@ -79,13 +106,19 @@ public sealed class AtProtoClient(HttpClient httpClient) : IAtProtoClient
     var url = $"{baseUrl}/xrpc/com.atproto.repo.putRecord";
     var json = JsonSerializer.Serialize(request, requestTypeInfo);
 
-    using var message = new HttpRequestMessage(HttpMethod.Post, url)
-    {
-      Content = new StringContent(json, Encoding.UTF8, "application/json"),
-    };
-    message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessJwt);
+    using var response = await SendWithRetryAsync(
+      () =>
+      {
+        var message = new HttpRequestMessage(HttpMethod.Post, url)
+        {
+          Content = new StringContent(json, Encoding.UTF8, "application/json"),
+        };
+        message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessJwt);
+        return message;
+      },
+      cancellationToken
+    );
 
-    using var response = await _httpClient.SendAsync(message, cancellationToken);
     return await ReadResponseAsync(response, AtProtoJsonContext.Default.PutRecordResponse, cancellationToken);
   }
 
@@ -100,18 +133,92 @@ public sealed class AtProtoClient(HttpClient httpClient) : IAtProtoClient
     var baseUrl = NormalizeBaseUrl(pdsUrl);
     var url = $"{baseUrl}/xrpc/com.atproto.repo.uploadBlob";
 
-    using var content = new ByteArrayContent(data);
-    content.Headers.ContentType = new MediaTypeHeaderValue(mimeType);
+    using var response = await SendWithRetryAsync(
+      () =>
+      {
+        var content = new ByteArrayContent(data);
+        content.Headers.ContentType = new MediaTypeHeaderValue(mimeType);
 
-    using var message = new HttpRequestMessage(HttpMethod.Post, url)
-    {
-      Content = content,
-    };
-    message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessJwt);
+        var message = new HttpRequestMessage(HttpMethod.Post, url)
+        {
+          Content = content,
+        };
+        message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessJwt);
+        return message;
+      },
+      cancellationToken
+    );
 
-    using var response = await _httpClient.SendAsync(message, cancellationToken);
     var uploaded = await ReadResponseAsync(response, AtProtoJsonContext.Default.UploadBlobResponse, cancellationToken);
     return uploaded.Blob;
+  }
+
+  private async Task<HttpResponseMessage> SendWithRetryAsync(
+    Func<HttpRequestMessage> requestFactory,
+    CancellationToken cancellationToken
+  )
+  {
+    for (var attempt = 0; ; attempt++)
+    {
+      using var request = requestFactory();
+      var response = await _httpClient.SendAsync(request, cancellationToken);
+
+      if (attempt < _maxRetries && IsTransientStatus(response.StatusCode))
+      {
+        var delay = GetRetryDelay(response, attempt);
+        response.Dispose();
+
+        if (delay > TimeSpan.Zero)
+        {
+          await Task.Delay(delay, cancellationToken);
+        }
+
+        continue;
+      }
+
+      return response;
+    }
+  }
+
+  private static bool IsTransientStatus(HttpStatusCode statusCode) =>
+    statusCode is
+      HttpStatusCode.TooManyRequests or
+      HttpStatusCode.InternalServerError or
+      HttpStatusCode.BadGateway or
+      HttpStatusCode.ServiceUnavailable or
+      HttpStatusCode.GatewayTimeout;
+
+  private TimeSpan GetRetryDelay(HttpResponseMessage response, int attempt)
+  {
+    var retryAfter = response.Headers.RetryAfter;
+
+    if (retryAfter?.Delta is { } delta)
+    {
+      return ClampDelay(delta);
+    }
+
+    if (retryAfter?.Date is { } date)
+    {
+      return ClampDelay(date - DateTimeOffset.UtcNow);
+    }
+
+    if (_baseRetryDelay <= TimeSpan.Zero)
+    {
+      return TimeSpan.Zero;
+    }
+
+    var exponentialMs = _baseRetryDelay.TotalMilliseconds * Math.Pow(2, attempt);
+    return ClampDelay(TimeSpan.FromMilliseconds(exponentialMs));
+  }
+
+  private static TimeSpan ClampDelay(TimeSpan delay)
+  {
+    if (delay <= TimeSpan.Zero)
+    {
+      return TimeSpan.Zero;
+    }
+
+    return delay > MaxRetryDelay ? MaxRetryDelay : delay;
   }
 
   private static string NormalizeBaseUrl(string pdsUrl)

@@ -14,7 +14,7 @@ namespace Blog.Cli.Commands;
 public sealed class BlogCliApp
 {
   private readonly IAnsiConsole _console;
-  private readonly Func<IAtProtoClient> _atProtoClientFactory;
+  private readonly Func<IAtProtoClient>? _atProtoClientFactory;
   private readonly TimeProvider _timeProvider;
   private readonly Func<string, string?> _getEnvironmentVariable;
 
@@ -26,7 +26,7 @@ public sealed class BlogCliApp
   )
   {
     _console = console ?? AnsiConsole.Console;
-    _atProtoClientFactory = atProtoClientFactory ?? (() => new AtProtoClient(new HttpClient()));
+    _atProtoClientFactory = atProtoClientFactory;
     _timeProvider = timeProvider ?? TimeProvider.System;
     _getEnvironmentVariable = getEnvironmentVariable ?? Environment.GetEnvironmentVariable;
   }
@@ -232,7 +232,12 @@ public sealed class BlogCliApp
 
       try
       {
-        var client = _atProtoClientFactory();
+        using var ownedHttpClient = _atProtoClientFactory is null
+          ? new HttpClient { Timeout = TimeSpan.FromSeconds(30) }
+          : null;
+        var client = _atProtoClientFactory is not null
+          ? _atProtoClientFactory()
+          : new AtProtoClient(ownedHttpClient!);
         var syncService = new StandardSiteSyncService(client, _timeProvider);
         var result = await syncService.SyncAsync(options, cancellationToken);
         RenderSyncResult(result);
