@@ -72,10 +72,20 @@ public class CliConfigLoaderTests
   [Test]
   public void Load_WhenNoDefaultConfigExists_ItShouldReturnEmptySettings()
   {
-    var settings = CliConfigLoader.Load(explicitConfigPath: null, baseDirectory: _tempDir);
+    var originalCwd = Directory.GetCurrentDirectory();
 
-    settings.Should().NotBeNull();
-    settings.PdsUrl.Should().BeNull();
-    settings.AppPassword.Should().BeNull();
+    try
+    {
+      Directory.SetCurrentDirectory(_tempDir);
+      var settings = CliConfigLoader.Load(explicitConfigPath: null, baseDirectory: _tempDir);
+
+      settings.Should().NotBeNull();
+      settings.PdsUrl.Should().BeNull();
+      settings.AppPassword.Should().BeNull();
+    }
+    finally
+    {
+      Directory.SetCurrentDirectory(originalCwd);
+    }
   }
 }

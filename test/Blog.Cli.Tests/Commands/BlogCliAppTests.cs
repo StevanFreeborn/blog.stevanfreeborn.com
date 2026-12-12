@@ -9,6 +9,8 @@ public class BlogCliAppTests
   private string _wwwrootDir = string.Empty;
   private string _postsDir = string.Empty;
 
+  private string _emptyConfigPath = string.Empty;
+
   [SetUp]
   public void SetUp()
   {
@@ -16,6 +18,8 @@ public class BlogCliAppTests
     _wwwrootDir = Path.Combine(_tempDir, "wwwroot");
     _postsDir = Path.Combine(_wwwrootDir, "posts");
     Directory.CreateDirectory(_postsDir);
+    _emptyConfigPath = Path.Combine(_tempDir, "empty-appsettings.json");
+    File.WriteAllText(_emptyConfigPath, "{}");
   }
 
   [TearDown]
@@ -36,9 +40,9 @@ public class BlogCliAppTests
 
     exitCode.Should().Be(0);
     var rendered = output.ToString();
-    var match = System.Text.RegularExpressions.Regex.Match(rendered, @"[234567a-z]{13}");
+    var match = System.Text.RegularExpressions.Regex.Match(rendered, @"\b[234567a-z]{13}\b");
     match.Success.Should().BeTrue($"expected a valid 13-character ATProto TID in output:\n{rendered}");
-    AtProtoTid.IsValid(match.Value).Should().BeTrue();
+    AtProtoTid.IsValid(match.Value).Should().BeTrue($"'{match.Value}' should be a valid ATProto TID in output:\n{rendered}");
   }
 
   [Test]
@@ -61,7 +65,7 @@ public class BlogCliAppTests
   {
     var (app, output) = CreateTestApp(envLookup: _ => null);
 
-    var exitCode = await app.InvokeAsync(["sync", "--posts-dir", _postsDir]);
+    var exitCode = await app.InvokeAsync(["sync", "--config", _emptyConfigPath, "--posts-dir", _postsDir]);
 
     exitCode.Should().Be(1);
     output.ToString().Should().Contain("Missing required sync options");
@@ -92,6 +96,7 @@ public class BlogCliAppTests
 
     var exitCode = await app.InvokeAsync([
       "sync",
+      "--config", _emptyConfigPath,
       "--posts-dir", _postsDir,
       "--wwwroot", _wwwrootDir,
       "--pds-url", "https://pds.example.com",
@@ -142,6 +147,7 @@ public class BlogCliAppTests
 
     var exitCode = await app.InvokeAsync([
       "sync",
+      "--config", _emptyConfigPath,
       "--posts-dir", _postsDir,
       "--wwwroot", _wwwrootDir,
       "--pds-url", "https://pds.example.com",
