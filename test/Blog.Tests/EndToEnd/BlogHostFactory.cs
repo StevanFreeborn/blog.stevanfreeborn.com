@@ -28,7 +28,7 @@ public class BlogHostFactory<TProgram> : WebApplicationFactory<TProgram> where T
       var standardSiteOptions = new StandardSiteOptions
       {
         Did = "did:plc:testblogdid123456789",
-        PublicationRkey = "3m2testpubrkey",
+        PublicationRkey = "3m2testpubrky",
       };
       services.AddSingleton(Options.Create(standardSiteOptions));
     });

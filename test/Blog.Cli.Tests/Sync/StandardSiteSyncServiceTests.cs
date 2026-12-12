@@ -8,7 +8,7 @@ public class StandardSiteSyncServiceTests
 {
   private const string PdsUrl = "https://pds.example.com";
   private const string Did = "did:plc:testdid123456789";
-  private const string PubRkey = "3m2testpubrkey";
+  private const string PubRkey = "3m2testpubrky";
 
   private string _tempDir = string.Empty;
   private string _wwwrootDir = string.Empty;
@@ -328,7 +328,7 @@ public class StandardSiteSyncServiceTests
         {
           "records": [
             {
-              "uri": "at://{{Did}}/site.standard.document/3m2orphan0001",
+              "uri": "at://{{Did}}/site.standard.document/3m2orphanaaaa",
               "cid": "bafyreiorphan",
               "value": {
                 "$type": "site.standard.document",
@@ -348,7 +348,7 @@ public class StandardSiteSyncServiceTests
     result.DryRun.Should().BeTrue();
     result.PublicationAction.Should().Be(SyncAction.Created);
     result.Documents.Should().ContainSingle(x => x.Action == SyncAction.Created);
-    result.OrphanedRecords.Should().ContainSingle(x => x.Rkey == "3m2orphan0001" && x.Path == "/deleted-post");
+    result.OrphanedRecords.Should().ContainSingle(x => x.Rkey == "3m2orphanaaaa" && x.Path == "/deleted-post");
     mockHttp.VerifyNoOutstandingExpectation();
   }
 

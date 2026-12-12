@@ -9,5 +9,6 @@ public sealed class StandardSiteOptions
 
   public bool IsConfigured =>
     string.IsNullOrWhiteSpace(Did) is false &&
-    string.IsNullOrWhiteSpace(PublicationRkey) is false;
+    Did.Trim().StartsWith("did:", StringComparison.Ordinal) &&
+    AtProtoTid.IsValid(PublicationRkey?.Trim());
 }

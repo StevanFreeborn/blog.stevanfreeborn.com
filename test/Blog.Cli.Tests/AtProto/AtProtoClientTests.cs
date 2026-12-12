@@ -40,11 +40,11 @@ public class AtProtoClientTests
         {
           "records": [
             {
-              "uri": "at://did:plc:testdid/site.standard.document/3m2first00001",
+              "uri": "at://did:plc:testdid/site.standard.document/3m2firstaaaaa",
               "cid": "bafyreione",
               "value": {
                 "$type": "site.standard.document",
-                "site": "at://did:plc:testdid/site.standard.publication/3m2pub0000001",
+                "site": "at://did:plc:testdid/site.standard.publication/3m2pubaaaaaaa",
                 "title": "First",
                 "publishedAt": "2026-01-01T00:00:00Z"
               }
@@ -64,11 +64,11 @@ public class AtProtoClientTests
         {
           "records": [
             {
-              "uri": "at://did:plc:testdid/site.standard.document/3m2second0002",
+              "uri": "at://did:plc:testdid/site.standard.document/3m2secondaaaa",
               "cid": "bafyreitwo",
               "value": {
                 "$type": "site.standard.document",
-                "site": "at://did:plc:testdid/site.standard.publication/3m2pub0000001",
+                "site": "at://did:plc:testdid/site.standard.publication/3m2pubaaaaaaa",
                 "title": "Second",
                 "publishedAt": "2026-01-02T00:00:00Z"
               }
@@ -87,8 +87,8 @@ public class AtProtoClientTests
     );
 
     records.Should().HaveCount(2);
-    records[0].Rkey.Should().Be("3m2first00001");
-    records[1].Rkey.Should().Be("3m2second0002");
+    records[0].Rkey.Should().Be("3m2firstaaaaa");
+    records[1].Rkey.Should().Be("3m2secondaaaa");
     mockHttp.VerifyNoOutstandingExpectation();
   }
 
@@ -99,8 +99,8 @@ public class AtProtoClientTests
     mockHttp
       .Expect(HttpMethod.Post, $"{PdsUrl}/xrpc/com.atproto.repo.putRecord")
       .WithHeaders("Authorization", "Bearer jwt-token")
-      .WithPartialContent("\"rkey\":\"3m2pub0000001\"")
-      .Respond("application/json", """{"uri":"at://did:plc:testdid/site.standard.publication/3m2pub0000001","cid":"bafyreipub"}""");
+      .WithPartialContent("\"rkey\":\"3m2pubaaaaaaa\"")
+      .Respond("application/json", """{"uri":"at://did:plc:testdid/site.standard.publication/3m2pubaaaaaaa","cid":"bafyreipub"}""");
 
     var client = new AtProtoClient(mockHttp.ToHttpClient());
 
@@ -108,7 +108,7 @@ public class AtProtoClientTests
     {
       Repo = "did:plc:testdid",
       Collection = StandardSiteUriBuilder.PublicationCollection,
-      Rkey = "3m2pub0000001",
+      Rkey = "3m2pubaaaaaaa",
       Record = new PublicationRecord
       {
         Url = "https://blog.stevanfreeborn.com",
@@ -123,7 +123,7 @@ public class AtProtoClientTests
       AtProtoJsonContext.Default.PutRecordRequestPublicationRecord
     );
 
-    response.Uri.Should().Be("at://did:plc:testdid/site.standard.publication/3m2pub0000001");
+    response.Uri.Should().Be("at://did:plc:testdid/site.standard.publication/3m2pubaaaaaaa");
     mockHttp.VerifyNoOutstandingExpectation();
   }
 

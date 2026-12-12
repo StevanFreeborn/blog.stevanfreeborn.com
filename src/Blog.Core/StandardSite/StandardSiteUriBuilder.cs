@@ -11,9 +11,21 @@ public static class StandardSiteUriBuilder
   {
     ArgumentNullException.ThrowIfNull(post);
 
-    return string.IsNullOrWhiteSpace(post.StandardDocumentRkey) is false
-      ? post.StandardDocumentRkey.Trim()
-      : AtProtoTid.FromPost(post.PublishedAt, post.Slug);
+    if (string.IsNullOrWhiteSpace(post.StandardDocumentRkey) is false)
+    {
+      var trimmed = post.StandardDocumentRkey.Trim();
+
+      if (AtProtoTid.IsValid(trimmed) is false)
+      {
+        throw new FormatException(
+          $"Invalid StandardDocumentRkey '{post.StandardDocumentRkey}' for post '{post.Slug}'. Expected a 13-character ATProto TID."
+        );
+      }
+
+      return trimmed;
+    }
+
+    return AtProtoTid.FromPost(post.PublishedAt, post.Slug);
   }
 
   public static string BuildPublicationUri(string did, string rkey)
@@ -46,7 +58,7 @@ public static class StandardSiteUriBuilder
     ArgumentNullException.ThrowIfNull(options);
     ArgumentNullException.ThrowIfNull(post);
 
-    if (string.IsNullOrWhiteSpace(options.Did))
+    if (options.IsConfigured is false)
     {
       return null;
     }

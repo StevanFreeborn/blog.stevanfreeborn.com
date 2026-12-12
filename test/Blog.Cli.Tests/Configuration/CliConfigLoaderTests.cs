@@ -34,7 +34,7 @@ public class CliConfigLoaderTests
           "PdsUrl": "https://pds.example.com",
           "Identifier": "stevan.bsky.social",
           "AppPassword": "app-password",
-          "PublicationRkey": "3m2testpubrkey",
+          "PublicationRkey": "3m2testpubrky",
           "SiteUrl": "https://blog.stevanfreeborn.com",
           "PublicationName": "journal",
           "PublicationDescription": "A blog by Stevan Freeborn",
@@ -50,7 +50,7 @@ public class CliConfigLoaderTests
     settings.PdsUrl.Should().Be("https://pds.example.com");
     settings.Identifier.Should().Be("stevan.bsky.social");
     settings.AppPassword.Should().Be("app-password");
-    settings.PublicationRkey.Should().Be("3m2testpubrkey");
+    settings.PublicationRkey.Should().Be("3m2testpubrky");
     settings.SiteUrl.Should().Be("https://blog.stevanfreeborn.com");
     settings.PublicationName.Should().Be("journal");
     settings.PublicationDescription.Should().Be("A blog by Stevan Freeborn");

@@ -50,7 +50,7 @@ public class PostMarkdownParserTests
         "lead": "Lead",
         "isPublished": true,
         "publishedAt": "2026-08-28",
-        "standardDocumentRkey": "3m2customrkey2"
+        "standardDocumentRkey": "3m2customrky2"
       }
       ```
 
@@ -60,7 +60,7 @@ public class PostMarkdownParserTests
     var parsed = PostMarkdownParser.Parse(markdown, "pinned-post");
 
     parsed.Should().NotBeNull();
-    parsed!.Post.StandardDocumentRkey.Should().Be("3m2customrkey2");
+    parsed!.Post.StandardDocumentRkey.Should().Be("3m2customrky2");
   }
 
   [Test]
