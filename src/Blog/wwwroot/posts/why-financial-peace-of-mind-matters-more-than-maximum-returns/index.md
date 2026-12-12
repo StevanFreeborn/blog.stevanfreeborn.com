@@ -4,7 +4,7 @@
   "lead": "Discover why prioritizing financial security and peace of mind can be a more fulfilling path than chasing maximum returns. Learn how to build a family-focused money strategy that puts stability first in an uncertain world.",
   "isPublished": true,
   "publishedAt": "2025-01-20",
-  "openGraphImage": "posts/why-financial-peace-of-mind-matters-more-than-maximum-returns/og-image.png"
+  "openGraphImage": "posts/why-financial-peace-of-mind-matters-more-than-maximum-returns/og-image.jpg"
 }
 ```
 

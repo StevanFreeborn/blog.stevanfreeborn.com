@@ -4,7 +4,7 @@
   "lead": "We need to stop confusing 'highly accurate mapping' with 'decision-making.' The model isn't choosing to call a tool; it is simply completing the pattern you engineered.",
   "isPublished": true,
   "publishedAt": "2026-02-04",
-  "openGraphImage": "posts/why-llms-dont-make-decisions/og-image.png"
+  "openGraphImage": "posts/why-llms-dont-make-decisions/og-image.jpg"
 }
 ```
 

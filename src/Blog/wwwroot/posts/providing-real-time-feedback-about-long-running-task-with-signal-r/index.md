@@ -4,7 +4,7 @@
   "lead": "I've been developing OnxGraph to help Onspring admins visualize content relationships. To handle varying data loads without timeouts, I used SignalR for real-time updates. This post details setting up a task queue with Vue.js and ASP.NET Core to provide user feedback on long running background work.",
   "isPublished": true,
   "publishedAt": "2024-06-12",
-  "openGraphImage": "posts/providing-real-time-feedback-about-long-running-task-with-signal-r/og-image.png",
+  "openGraphImage": "posts/providing-real-time-feedback-about-long-running-task-with-signal-r/og-image.jpg",
 }
 ```
 

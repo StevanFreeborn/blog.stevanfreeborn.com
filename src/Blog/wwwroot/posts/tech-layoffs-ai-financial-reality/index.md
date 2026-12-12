@@ -4,7 +4,7 @@
   "lead": "Are AI tools really replacing engineers? We break down the recent Block and Atlassian layoffs to reveal the financial reality behind the AI excuse.",
   "isPublished": true,
   "publishedAt": "2026-03-13",
-  "openGraphImage": "posts/tech-layoffs-ai-financial-reality/og-image.png"
+  "openGraphImage": "posts/tech-layoffs-ai-financial-reality/og-image.jpg"
 }
 ```
 

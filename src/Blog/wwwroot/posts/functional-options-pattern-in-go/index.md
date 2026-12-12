@@ -4,7 +4,7 @@
   "lead": "Stop using magic booleans and confusing config structs. Learn why the Functional Options Pattern is the gold standard for writing clean, extensible APIs in Go.",
   "isPublished": true,
   "publishedAt": "2026-01-16",
-  "openGraphImage": "posts/functional-options-pattern-in-go/og-image.png"
+  "openGraphImage": "posts/functional-options-pattern-in-go/og-image.jpg"
 }
 ```
 

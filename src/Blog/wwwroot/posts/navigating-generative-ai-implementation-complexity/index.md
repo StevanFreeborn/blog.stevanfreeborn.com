@@ -4,7 +4,7 @@
   "lead": "I've been playing with generative AI lately, looking at how you might build features with it. But I'm kind of struggling with seeing a roadmap to getting consistent quality out of this stuff for specific use cases. At times it feels like trying to herd cats. Granted I'm a relative noob, but here are some of my initial thoughts and questions",
   "isPublished": true,
   "publishedAt": "2024-05-04",
-  "openGraphImage": "posts/navigating-generative-ai-implementation-complexity/og-image.png",
+  "openGraphImage": "posts/navigating-generative-ai-implementation-complexity/og-image.jpg",
 }
 ```
 

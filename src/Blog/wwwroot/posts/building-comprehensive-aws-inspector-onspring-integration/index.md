@@ -4,7 +4,7 @@
   "lead": "Learn how to build a robust integration between AWS Inspector and Onspring to automatically sync findings and resources, allowing to utilize and reference this data in your GRC processes",
   "isPublished": true,
   "publishedAt": "2025-08-12",
-  "openGraphImage": "posts/building-comprehensive-aws-inspector-onspring-integration/og-image.png"
+  "openGraphImage": "posts/building-comprehensive-aws-inspector-onspring-integration/og-image.jpg"
 }
 ```
 

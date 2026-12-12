@@ -4,7 +4,7 @@
   "lead": "The tech world has a new 'Jade Seal,' and it cost $70 million. When a technology transitions from being defined by its researchers to being defined by 'category ownership' and record-shattering marketing spends, it has officially entered its most speculative phase.",
   "isPublished": true,
   "publishedAt": "2026-02-10",
-  "openGraphImage": "posts/the-70-million-loading-spinner/og-image.png"
+  "openGraphImage": "posts/the-70-million-loading-spinner/og-image.jpg"
 }
 ```
 

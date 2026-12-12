@@ -4,7 +4,7 @@
   "lead": "Page Object Models work fine until your test suite grows to hundreds of classes and over a thousand tests. Here is how I migrated our enterprise Playwright suite to a functional Screenplay architecture with strict monorepo boundaries and AST guardrails.",
   "isPublished": true,
   "publishedAt": "2026-12-01",
-  "openGraphImage": "posts/migrating-playwright-from-pom-to-screenplay/og-image.png"
+  "openGraphImage": "posts/migrating-playwright-from-pom-to-screenplay/og-image.jpg"
 }
 ```
 

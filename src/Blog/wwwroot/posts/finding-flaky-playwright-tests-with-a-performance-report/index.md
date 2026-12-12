@@ -4,7 +4,7 @@
   "lead": "When my Playwright suite started flaking in CI, the failures looked random. Building a lightweight performance report showed me the test environment was saturated, not the tests.",
   "isPublished": true,
   "publishedAt": "2026-12-04",
-  "openGraphImage": "posts/finding-flaky-playwright-tests-with-a-performance-report/og-image.png"
+  "openGraphImage": "posts/finding-flaky-playwright-tests-with-a-performance-report/og-image.jpg"
 }
 ```
 

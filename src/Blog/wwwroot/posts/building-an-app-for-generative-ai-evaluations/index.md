@@ -4,7 +4,7 @@
   "lead": "I've been working on an app that helps evaluate the performance of LLM-powered features. It's been a fun project and I wanted to share some of the thoughts I've had along the way.",
   "isPublished": true,
   "publishedAt": "2025-01-07",
-  "openGraphImage": "posts/building-an-app-for-generative-ai-evaluations/og-image.png",
+  "openGraphImage": "posts/building-an-app-for-generative-ai-evaluations/og-image.jpg",
 }
 ```
 

@@ -4,7 +4,7 @@
   "lead": "Rust promises memory safety without a garbage collector, but the price of admission is understanding Ownership. This post breaks down the rules of ownership, borrowing, and the borrow checker using a simple mental model.",
   "isPublished": true,
   "publishedAt": "2026-01-19",
-  "openGraphImage": "posts/yours-mine-ours-rust-ownership/og-image.png"
+  "openGraphImage": "posts/yours-mine-ours-rust-ownership/og-image.jpg"
 }
 ```
 

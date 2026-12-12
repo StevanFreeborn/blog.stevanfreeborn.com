@@ -4,7 +4,7 @@
   "lead": "Learn how to create a powerful background removal app using machine learning models and a .NET console application. This step-by-step guide covers everything from model integration to deployment, perfect for developers looking to enhance their skills in AI and .NET.", 
   "isPublished": true,
   "publishedAt": "2025-02-14",
-  "openGraphImage": "posts/building-a-background-removal-app-with-machine-learning-and-dotnet/og-image.png",
+  "openGraphImage": "posts/building-a-background-removal-app-with-machine-learning-and-dotnet/og-image.jpg",
 }
 ```
 

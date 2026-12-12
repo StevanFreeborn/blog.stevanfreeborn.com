@@ -4,7 +4,7 @@
   "lead": "How to use multiple criteria to count and sum records in Onspring",
   "isPublished": true,
   "publishedAt": "2023-10-21",
-  "openGraphImage": "posts/countifs-sumifs-in-onspring/og-image.png",
+  "openGraphImage": "posts/countifs-sumifs-in-onspring/og-image.jpg",
 }
 ```
 
