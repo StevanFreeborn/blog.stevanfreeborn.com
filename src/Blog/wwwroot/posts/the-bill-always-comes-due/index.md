@@ -4,7 +4,7 @@
   "lead": "After years of putting off regular allergy management, I ended up having sinus surgery for the second time. It was a wake-up call about the important things we defer until the cost finally catches up to us.",
   "isPublished": true,
   "publishedAt": "2026-12-10",
-  "openGraphImage": "posts/the-bill-always-comes-due/og-image.png"
+  "openGraphImage": "posts/the-bill-always-comes-due/og-image.jpg"
 }
 ```
 
