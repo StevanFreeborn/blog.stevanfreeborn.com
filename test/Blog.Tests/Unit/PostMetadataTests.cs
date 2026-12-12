@@ -69,6 +69,54 @@ public class PostMetadataTests
     File.Exists(openGraphImagePath).Should().BeTrue(
       $"openGraphImage '{post.OpenGraphImage}' referenced in '{filePath}' must exist on disk at '{openGraphImagePath}'."
     );
+    var imageLength = new FileInfo(openGraphImagePath).Length;
+    imageLength.Should().BeLessThanOrEqualTo(
+      1_000_000,
+      $"openGraphImage '{post.OpenGraphImage}' referenced in '{filePath}' must be <= 1,000,000 bytes for Standard.site coverImage."
+    );
+  }
+
+  [Test]
+  public async Task PublishedPosts_ShouldHaveUniqueValidStandardSiteDocumentTids()
+  {
+    var postsDir = GetPostsDirectory();
+    var directories = Directory.GetDirectories(postsDir);
+    var seen = new HashSet<string>(StringComparer.Ordinal);
+
+    foreach (var directory in directories)
+    {
+      var indexFile = Path.Combine(directory, "index.md");
+
+      if (File.Exists(indexFile) is false)
+      {
+        continue;
+      }
+
+      var markdown = await File.ReadAllTextAsync(indexFile);
+      var slug = Path.GetFileName(directory);
+      var parsed = PostMarkdownParser.Parse(markdown, slug);
+
+      if (parsed is null || parsed.Post.IsPublished is false)
+      {
+        continue;
+      }
+
+      var rkey = StandardSiteUriBuilder.ResolveDocumentRkey(parsed.Post);
+      AtProtoTid.IsValid(rkey).Should().BeTrue($"resolved rkey '{rkey}' for '{slug}' should be a valid ATProto TID.");
+      seen.Add(rkey).Should().BeTrue($"resolved rkey '{rkey}' for '{slug}' should not collide with another post.");
+    }
+
+    seen.Should().NotBeEmpty();
+  }
+
+  [Test]
+  public void SiteIcon_ShouldExistAndBeWithinStandardSiteSizeLimit()
+  {
+    var wwwrootDir = Directory.GetParent(GetPostsDirectory())!.FullName;
+    var iconPath = Path.Combine(wwwrootDir, "site-icon.png");
+
+    File.Exists(iconPath).Should().BeTrue($"publication icon should exist at '{iconPath}'.");
+    new FileInfo(iconPath).Length.Should().BeLessThanOrEqualTo(1_000_000);
   }
 
   private static string GetPostsDirectory()

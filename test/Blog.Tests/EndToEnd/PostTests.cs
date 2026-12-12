@@ -82,4 +82,17 @@ public class PostTests : BlogTest
     await Page.GotoAsync("/non-existent-post");
     Page.Url.Should().Contain("/Error/404");
   }
+
+  [Test]
+  public async Task Post_WhenNavigatedTo_ItShouldRenderStandardSiteDocumentLink()
+  {
+    await Page.GotoAsync($"/{TestPostSlug}");
+    var expectedTid = AtProtoTid.FromPost(new DateTime(2021, 1, 1, 0, 0, 0, DateTimeKind.Utc), TestPostSlug);
+    var link = Page.Locator("head link[rel='site.standard.document']");
+
+    await Expect(link).ToHaveAttributeAsync(
+      "href",
+      $"at://did:plc:testblogdid123456789/site.standard.document/{expectedTid}"
+    );
+  }
 }

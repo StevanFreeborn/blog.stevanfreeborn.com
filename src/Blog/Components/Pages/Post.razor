@@ -1,5 +1,6 @@
 @page "/{slug:nonfile}"
 @inject IPostService PostService
+@inject IOptions<StandardSiteOptions> StandardSiteOptions
 @inject NavigationManager NavigationManager
 @inject IJSRuntime JSRuntime
 @inject ILogger<Post> Logger
@@ -12,12 +13,17 @@ else
 {
   var title = $"{BlogPost.Title} - journal";
   var description = BlogPost.Lead;
+  var documentUri = StandardSiteUriBuilder.TryBuildDocumentUri(StandardSiteOptions.Value, BlogPost);
 
   <PageTitle>@title</PageTitle>
 
   <HeadContent>
     <meta name="description" content="@description">
     <OpenGraph PageTitle="@title" Description="@description" Type="article" Image="@BlogPost.OpenGraphImage" />
+    @if (string.IsNullOrWhiteSpace(documentUri) is false)
+    {
+      <link rel="site.standard.document" href="@documentUri" />
+    }
     <link rel="stylesheet" href="markdown.css">
     <link rel="stylesheet" href="prism.css">
   </HeadContent>
