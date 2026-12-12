@@ -48,34 +48,25 @@ public static partial class ImageOptimizer
     CancellationToken cancellationToken = default
   )
   {
-    if (Directory.Exists(postsDirectory) is false)
-    {
-      throw new DirectoryNotFoundException($"Posts directory '{postsDirectory}' does not exist.");
-    }
+    var entries = await PostDirectoryReader.ReadPostsAsync(
+      postsDirectory,
+      includeUnpublished: true,
+      includeHtml: false,
+      includePlainText: false,
+      cancellationToken: cancellationToken
+    );
 
     var wwwrootDirectory = Path.GetFullPath(Path.Combine(postsDirectory, ".."));
     var results = new List<ImageOptimizationItem>();
-    var subDirectories = Directory.GetDirectories(postsDirectory).OrderBy(x => x, StringComparer.Ordinal);
 
-    foreach (var subDirectory in subDirectories)
+    foreach (var entry in entries.OrderBy(x => x.IndexPath, StringComparer.Ordinal))
     {
-      var indexPath = Path.Combine(subDirectory, "index.md");
-
-      if (File.Exists(indexPath) is false)
+      if (string.IsNullOrWhiteSpace(entry.ParsedPost.Post.OpenGraphImage))
       {
         continue;
       }
 
-      var markdown = await File.ReadAllTextAsync(indexPath, cancellationToken);
-      var slug = Path.GetFileName(subDirectory);
-      var parsed = PostMarkdownParser.Parse(markdown, slug);
-
-      if (parsed is null || string.IsNullOrWhiteSpace(parsed.Post.OpenGraphImage))
-      {
-        continue;
-      }
-
-      var relativePath = parsed.Post.OpenGraphImage
+      var relativePath = entry.ParsedPost.Post.OpenGraphImage
         .TrimStart('/')
         .Replace('/', Path.DirectorySeparatorChar);
       var imagePath = Path.Combine(wwwrootDirectory, relativePath);
@@ -85,7 +76,7 @@ public static partial class ImageOptimizer
         continue;
       }
 
-      var item = await OptimizeFileAsync(imagePath, indexPath, maxBytes, maxWidth, dryRun, cancellationToken);
+      var item = await OptimizeFileAsync(imagePath, entry.IndexPath, maxBytes, maxWidth, dryRun, cancellationToken);
       results.Add(item);
     }
 

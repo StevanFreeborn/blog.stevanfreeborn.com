@@ -80,30 +80,19 @@ public class PostMetadataTests
   public async Task PublishedPosts_ShouldHaveUniqueValidStandardSiteDocumentTids()
   {
     var postsDir = GetPostsDirectory();
-    var directories = Directory.GetDirectories(postsDir);
+    var entries = await PostDirectoryReader.ReadPostsAsync(
+      postsDir,
+      includeUnpublished: false,
+      includeHtml: false,
+      includePlainText: false
+    );
     var seen = new HashSet<string>(StringComparer.Ordinal);
 
-    foreach (var directory in directories)
+    foreach (var entry in entries)
     {
-      var indexFile = Path.Combine(directory, "index.md");
-
-      if (File.Exists(indexFile) is false)
-      {
-        continue;
-      }
-
-      var markdown = await File.ReadAllTextAsync(indexFile);
-      var slug = Path.GetFileName(directory);
-      var parsed = PostMarkdownParser.Parse(markdown, slug);
-
-      if (parsed is null || parsed.Post.IsPublished is false)
-      {
-        continue;
-      }
-
-      var rkey = StandardSiteUriBuilder.ResolveDocumentRkey(parsed.Post);
-      AtProtoTid.IsValid(rkey).Should().BeTrue($"resolved rkey '{rkey}' for '{slug}' should be a valid ATProto TID.");
-      seen.Add(rkey).Should().BeTrue($"resolved rkey '{rkey}' for '{slug}' should not collide with another post.");
+      var rkey = StandardSiteUriBuilder.ResolveDocumentRkey(entry.ParsedPost.Post);
+      AtProtoTid.IsValid(rkey).Should().BeTrue($"resolved rkey '{rkey}' for '{entry.Slug}' should be a valid ATProto TID.");
+      seen.Add(rkey).Should().BeTrue($"resolved rkey '{rkey}' for '{entry.Slug}' should not collide with another post.");
     }
 
     seen.Should().NotBeEmpty();

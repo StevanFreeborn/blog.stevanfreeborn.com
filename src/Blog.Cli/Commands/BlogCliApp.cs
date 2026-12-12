@@ -434,26 +434,13 @@ public sealed class BlogCliApp
         return 1;
       }
 
-      var posts = new List<Post>();
-
-      foreach (var subDirectory in Directory.GetDirectories(fullDir))
-      {
-        var indexPath = Path.Combine(subDirectory, "index.md");
-
-        if (File.Exists(indexPath) is false)
-        {
-          continue;
-        }
-
-        var text = await File.ReadAllTextAsync(indexPath, cancellationToken);
-        var slug = Path.GetFileName(subDirectory);
-        var parsed = PostMarkdownParser.Parse(text, slug);
-
-        if (parsed is not null && parsed.Post.IsPublished)
-        {
-          posts.Add(parsed.Post);
-        }
-      }
+      var entries = await PostDirectoryReader.ReadPostsAsync(
+        fullDir,
+        includeUnpublished: false,
+        includeHtml: false,
+        includePlainText: false,
+        cancellationToken: cancellationToken
+      );
 
       var table = new Table()
         .Border(TableBorder.Rounded)
@@ -462,8 +449,9 @@ public sealed class BlogCliApp
         .AddColumn("Rkey (TID)")
         .AddColumn("Source");
 
-      foreach (var post in posts.OrderByDescending(x => x.PublishedAt))
+      foreach (var entry in entries)
       {
+        var post = entry.ParsedPost.Post;
         var rkey = StandardSiteUriBuilder.ResolveDocumentRkey(post);
         var source = string.IsNullOrWhiteSpace(post.StandardDocumentRkey) ? "Deterministic" : "Override";
         table.AddRow(
@@ -476,7 +464,7 @@ public sealed class BlogCliApp
 
       _console.Write(new Rule("[bold]Standard.site Post Record Keys[/]").LeftJustified());
       _console.Write(table);
-      _console.MarkupLine($"[dim]Total published posts: {posts.Count}[/]");
+      _console.MarkupLine($"[dim]Total published posts: {entries.Count}[/]");
       return 0;
     });
 

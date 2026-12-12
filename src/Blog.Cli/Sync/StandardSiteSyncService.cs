@@ -416,41 +416,15 @@ public sealed class StandardSiteSyncService(
     CancellationToken cancellationToken
   )
   {
-    if (Directory.Exists(postsDirectory) is false)
-    {
-      throw new DirectoryNotFoundException($"Posts directory '{postsDirectory}' does not exist.");
-    }
+    var entries = await PostDirectoryReader.ReadPostsAsync(
+      postsDirectory,
+      includeUnpublished: false,
+      includeHtml: false,
+      includePlainText: true,
+      cancellationToken: cancellationToken
+    );
 
-    var parsedPosts = new List<ParsedPost>();
-    var subDirectories = Directory.GetDirectories(postsDirectory);
-
-    foreach (var subDirectory in subDirectories)
-    {
-      var indexPath = Path.Combine(subDirectory, "index.md");
-
-      if (File.Exists(indexPath) is false)
-      {
-        continue;
-      }
-
-      var markdownText = await File.ReadAllTextAsync(indexPath, cancellationToken);
-      var slug = Path.GetFileName(subDirectory);
-      var parsed = PostMarkdownParser.Parse(
-        markdownText,
-        slug,
-        includeHtml: false,
-        includePlainText: true
-      );
-
-      if (parsed is null || parsed.Post.IsPublished is false)
-      {
-        continue;
-      }
-
-      parsedPosts.Add(parsed);
-    }
-
-    return [.. parsedPosts.OrderByDescending(x => x.Post.PublishedAt)];
+    return [.. entries.Select(entry => entry.ParsedPost)];
   }
 
   private static SyncAction ResolvePublicationAction(
