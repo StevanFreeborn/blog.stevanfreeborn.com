@@ -10,12 +10,32 @@ function StartContainer
   param (
     [string]$containerColor,
     [string]$dockerTag,
-    [int]$hostPort
+    [int]$hostPort,
+    [string]$standardSiteDid,
+    [string]$standardSitePublicationRkey
   )
 
   $containerName = "blog.stevanfreeborn.com.$containerColor"
-  $postDirEnv = "FilePostServiceOptions__PostsDirectory=wwwroot/posts"
-  docker run -d --restart always -p "${hostPort}:8080" --name $containerName --env $postDirEnv $dockerTag | Out-Null
+  $dockerArgs = @(
+    "run", "-d",
+    "--restart", "always",
+    "-p", "${hostPort}:8080",
+    "--name", $containerName,
+    "--env", "FilePostServiceOptions__PostsDirectory=wwwroot/posts"
+  )
+
+  if (-not [string]::IsNullOrWhiteSpace($standardSiteDid))
+  {
+    $dockerArgs += @("--env", "StandardSite__Did=$standardSiteDid")
+  }
+
+  if (-not [string]::IsNullOrWhiteSpace($standardSitePublicationRkey))
+  {
+    $dockerArgs += @("--env", "StandardSite__PublicationRkey=$standardSitePublicationRkey")
+  }
+
+  $dockerArgs += $dockerTag
+  & docker @dockerArgs | Out-Null
 
   if ($LASTEXITCODE -ne 0) 
   {
@@ -87,6 +107,8 @@ function UpdateNginxConfig
 }
 
 $version = $args[0];
+$standardSiteDid = $args[1];
+$standardSitePublicationRkey = $args[2];
 
 if ($null -eq $version) 
 {
@@ -138,7 +160,7 @@ else
 
 Write-Host "Deploying to $targetColor container on port $targetPort."
 
-StartContainer -containerColor $targetColor -dockerTag $dockerTag -hostPort $targetPort
+StartContainer -containerColor $targetColor -dockerTag $dockerTag -hostPort $targetPort -standardSiteDid $standardSiteDid -standardSitePublicationRkey $standardSitePublicationRkey
 
 Write-Host "$targetColor container is running."
 

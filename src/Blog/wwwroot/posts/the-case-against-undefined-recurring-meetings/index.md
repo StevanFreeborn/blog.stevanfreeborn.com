@@ -4,7 +4,7 @@
   "lead": "Undefined recurring meetings are often organizational procrastination at best and active stressors at worst. By analyzing the financial cost, psychological impact, and group dynamics involved, it becomes clear that we are trading our most valuable resource for the comfort of appearing busy.",
   "isPublished": true,
   "publishedAt": "2026-02-11",
-  "openGraphImage": "posts/the-case-against-undefined-recurring-meetings/og-image.png"
+  "openGraphImage": "posts/the-case-against-undefined-recurring-meetings/og-image.jpg"
 }
 ```
 

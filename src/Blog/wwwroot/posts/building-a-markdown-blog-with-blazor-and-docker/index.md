@@ -4,7 +4,7 @@
   "lead": "Learn how I built a Markdown blog with Blazor and Docker. I'll cover the architecture, implementation, and deployment along with some of the interesting features and challenges I encountered.",
   "isPublished": true,
   "publishedAt": "2024-04-18",
-  "openGraphImage": "posts/building-a-markdown-blog-with-blazor-and-docker/og-image.png",
+  "openGraphImage": "posts/building-a-markdown-blog-with-blazor-and-docker/og-image.jpg",
 }
 ```
 

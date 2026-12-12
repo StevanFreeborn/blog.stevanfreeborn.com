@@ -8,9 +8,12 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Markdig" Version="1.6.0" />
     <PackageReference Include="System.ServiceModel.Syndication" Version="11.0.0" />
     <PackageReference Include="TestableIO.System.IO.Abstractions.Wrappers" Version="23.1.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Blog.Core\Blog.Core.csproj" />
   </ItemGroup>
 
   <ItemGroup>

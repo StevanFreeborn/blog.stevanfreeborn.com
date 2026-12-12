@@ -4,7 +4,7 @@
   "lead": "I needed clean, local Onspring docs so AI agents would stop guessing about platform behavior. Getting there meant ditching a hacky browser script and building something I could actually trust.",
   "isPublished": true,
   "publishedAt": "2026-11-30",
-  "openGraphImage": "posts/grounding-ai-agents-in-local-documentation/og-image.png"
+  "openGraphImage": "posts/grounding-ai-agents-in-local-documentation/og-image.jpg"
 }
 ```
 

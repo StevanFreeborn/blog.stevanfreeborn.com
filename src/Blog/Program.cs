@@ -1,8 +1,13 @@
 using Blog.Extensions;
 
+using Microsoft.AspNetCore.Diagnostics;
+
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.ConfigureOptions<FilePostServiceOptionsSetup>();
+builder.Services.Configure<StandardSiteOptions>(
+  builder.Configuration.GetSection(StandardSiteOptions.SectionName)
+);
 builder.Services.AddSingleton<IFileSystem, FileSystem>();
 builder.Services.AddScoped<IPostService, FilePostService>();
 
@@ -84,8 +89,25 @@ app
   .WithDisplayName("RSS Feed")
   .WithDescription("RSS feed for the blog");
 
+app
+  .MapGet("/.well-known/site.standard.publication", (HttpContext context, IOptions<StandardSiteOptions> options) =>
+  {
+    var publicationUri = StandardSiteUriBuilder.TryBuildPublicationUri(options.Value);
+
+    if (string.IsNullOrWhiteSpace(publicationUri))
+    {
+      var statusCodePagesFeature = context.Features.Get<IStatusCodePagesFeature>();
+
+      statusCodePagesFeature?.Enabled = false;
+
+      return Results.NotFound();
+    }
+
+    return Results.Text(publicationUri, "text/plain");
+  })
+  .WithDisplayName("Standard.site Publication")
+  .WithDescription("Returns the ATProto URI for the site.standard.publication record");
+
 app.MapRazorComponents<App>();
 
 app.Run();
-
-public partial class Program { }

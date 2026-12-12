@@ -4,7 +4,7 @@
   "lead": "Learn how to build an event-driven integration between Onspring and ServiceNow to streamline workflows, boost efficiency, and automate processes.",
   "isPublished": true,
   "publishedAt": "2025-04-04",
-  "openGraphImage": "posts/event-driven-integration-connecting-onspring-and-servicenow-for-seamless-workflows/og-image.png"
+  "openGraphImage": "posts/event-driven-integration-connecting-onspring-and-servicenow-for-seamless-workflows/og-image.jpg"
 }
 ```
 

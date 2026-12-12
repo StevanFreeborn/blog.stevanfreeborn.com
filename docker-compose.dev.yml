@@ -4,10 +4,10 @@ services:
     container_name: blog.stevanfreeborn.com-development
     build:
       target: development-stage
-      context: ./src/Blog/
-      dockerfile: Dockerfile
+      context: ./src
+      dockerfile: Blog/Dockerfile
     volumes:
-      - ./src/Blog:/app
+      - ./src:/src
       - '~/.aspnet/https:/root/.aspnet/https'
     ports:
       - '4500:4500'

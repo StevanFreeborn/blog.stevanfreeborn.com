@@ -4,7 +4,7 @@
   "lead": "Ever wish you could handle routine tasks without all the hassle? Using programming and browser automation, you can do just that. In this post, I'll share with you how I used these skills to automate renewing a daily subscription to the New York Times through my local library.",
   "isPublished": true,
   "publishedAt": "2024-08-07",
-  "openGraphImage": "posts/programming-browser-automation-productivity-superpower/og-image.png",
+  "openGraphImage": "posts/programming-browser-automation-productivity-superpower/og-image.jpg",
 }
 ```
 

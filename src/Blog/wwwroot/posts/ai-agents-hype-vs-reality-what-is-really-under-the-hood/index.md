@@ -4,7 +4,7 @@
   "lead": "AI agents are trending, but what is an AI agent? In this article, I'll talk about how there really isn't anything magical about an agent. It is much more an architecture approach to organize prompts and tools that allow supporting more complex tasks that require careful orchestration.",
   "isPublished": true,
   "publishedAt": "2025-04-07",
-  "openGraphImage": "posts/ai-agents-hype-vs-reality-what-is-really-under-the-hood/og-image.png",
+  "openGraphImage": "posts/ai-agents-hype-vs-reality-what-is-really-under-the-hood/og-image.jpg",
 }
 ```
 

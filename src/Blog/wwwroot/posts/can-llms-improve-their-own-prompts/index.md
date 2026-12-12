@@ -4,7 +4,7 @@
   "lead": "I built an experiment to automate prompt engineering by letting an LLM critique and refine its own instructions. Here is a deep dive into the architecture, the costs, and whether meta-prompting actually works in practice.",
   "isPublished": true,
   "publishedAt": "2026-03-05",
-  "openGraphImage": "posts/can-llms-improve-their-own-prompts/og-image.png",
+  "openGraphImage": "posts/can-llms-improve-their-own-prompts/og-image.jpg",
 }
 ```
 

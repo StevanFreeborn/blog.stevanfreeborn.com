@@ -24,6 +24,13 @@ public class BlogHostFactory<TProgram> : WebApplicationFactory<TProgram> where T
       var postsDirectory = Path.Combine(Directory.GetCurrentDirectory(), "TestPosts");
       var postServiceOptions = new FilePostServiceOptions() { PostsDirectory = postsDirectory };
       services.AddSingleton(Options.Create(postServiceOptions));
+
+      var standardSiteOptions = new StandardSiteOptions
+      {
+        Did = "did:plc:testblogdid123456789",
+        PublicationRkey = "3m2testpubrkey",
+      };
+      services.AddSingleton(Options.Create(standardSiteOptions));
     });
   }
 }

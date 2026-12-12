@@ -1,61 +1,16 @@
 namespace Blog.Posts;
 
-partial class FilePostService(
+class FilePostService(
   IOptions<FilePostServiceOptions> options,
   IFileSystem fileSystem,
   ILogger<FilePostService> logger
 ) : IPostService
 {
-  private static readonly JsonSerializerOptions JsonSerializerOptions = new()
-  {
-    PropertyNameCaseInsensitive = true,
-    AllowTrailingCommas = true,
-  };
-
-  private static readonly MarkdownPipeline MarkdownPipeline = new MarkdownPipelineBuilder()
-    .UseAdvancedExtensions()
-    .Build();
-
-  private const string MetaFence = "meta";
   private const string IndexFile = "index.md";
 
   private readonly FilePostServiceOptions _options = options.Value;
   private readonly IFileSystem _fileSystem = fileSystem;
   private readonly ILogger<FilePostService> _logger = logger;
-
-  private static (string? metadata, MarkdownDocument document) ParsePost(string postText)
-  {
-    var markDoc = Markdown.Parse(postText, MarkdownPipeline);
-    var postMetadata = markDoc
-      .Where(
-        x =>
-          x is FencedCodeBlock fencedCodeBlock &&
-          fencedCodeBlock.Arguments is not null &&
-          fencedCodeBlock.Arguments.Contains(MetaFence)
-      )
-      .Select(x => x as FencedCodeBlock)
-      .FirstOrDefault();
-
-    if (postMetadata is not null)
-    {
-      markDoc.Remove(postMetadata);
-    }
-
-    var metaContent = postMetadata?.Lines.ToString();
-
-    return (metaContent, markDoc);
-  }
-
-  [System.Text.RegularExpressions.GeneratedRegex("<[^>]+>")]
-  private static partial System.Text.RegularExpressions.Regex HtmlTagRegex();
-
-  private static int CalculateReadingTimeMinutes(MarkdownDocument document)
-  {
-    var html = document.ToHtml(MarkdownPipeline);
-    var plainText = HtmlTagRegex().Replace(html, " ");
-    var wordCount = plainText.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length;
-    return Math.Max(1, (int)Math.Ceiling(wordCount / 225.0));
-  }
 
   public async Task<List<Post>> GetPostsAsync()
   {
@@ -85,25 +40,16 @@ partial class FilePostService(
         }
 
         var postText = await _fileSystem.File.ReadAllTextAsync(indexFilePath);
+        var parsedPost = PostMarkdownParser.Parse(postText, string.Empty);
 
-        var (metaContent, document) = ParsePost(postText);
-
-        if (metaContent is null || document.Count is 0)
+        if (parsedPost is null || parsedPost.Post.IsPublished is false)
         {
           continue;
         }
 
-        var post = JsonSerializer.Deserialize<Post>(metaContent, JsonSerializerOptions);
-
-        if (post is null || post.IsPublished is false)
-        {
-          continue;
-        }
-
-        var finalPost = post with
+        var finalPost = parsedPost.Post with
         {
           Slug = _fileSystem.Path.GetFileName(subDirectory),
-          ReadingTimeMinutes = CalculateReadingTimeMinutes(document),
         };
 
         posts.Add(finalPost);
@@ -129,29 +75,25 @@ partial class FilePostService(
       }
 
       var postText = await _fileSystem.File.ReadAllTextAsync(postPath);
+      var parsedPost = PostMarkdownParser.Parse(postText, slug);
 
-      var (metaContent, document) = ParsePost(postText);
-
-      if (metaContent is null || document.Count is 0)
+      if (parsedPost is null || parsedPost.Post.IsPublished is false)
       {
         return null;
       }
 
-      var post = JsonSerializer.Deserialize<PostWithContent>(metaContent, JsonSerializerOptions);
-
-      if (post is null || post.IsPublished is false)
+      return new PostWithContent
       {
-        return null;
-      }
-
-      var postWithContent = post with
-      {
-        Slug = slug,
-        Content = document.ToHtml(MarkdownPipeline),
-        ReadingTimeMinutes = CalculateReadingTimeMinutes(document),
+        Title = parsedPost.Post.Title,
+        Lead = parsedPost.Post.Lead,
+        IsPublished = parsedPost.Post.IsPublished,
+        PublishedAt = parsedPost.Post.PublishedAt,
+        Slug = parsedPost.Post.Slug,
+        OpenGraphImage = parsedPost.Post.OpenGraphImage,
+        ReadingTimeMinutes = parsedPost.Post.ReadingTimeMinutes,
+        StandardDocumentRkey = parsedPost.Post.StandardDocumentRkey,
+        Content = parsedPost.HtmlContent,
       };
-
-      return postWithContent;
     }
     catch (Exception ex)
     {

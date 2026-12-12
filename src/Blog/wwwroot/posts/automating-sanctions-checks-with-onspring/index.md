@@ -4,7 +4,7 @@
   "lead": "Onspring is a flexible and extensible platform that can be used to automate a variety of business processes. In this post I'll show you how I used Onspring to build a solution that automates sanctions checks against the SDN list.",
   "isPublished": true,
   "publishedAt": "2024-09-06",
-  "openGraphImage": "posts/automating-sanctions-checks-with-onspring/og-image.png",
+  "openGraphImage": "posts/automating-sanctions-checks-with-onspring/og-image.jpg",
 }
 ```
 

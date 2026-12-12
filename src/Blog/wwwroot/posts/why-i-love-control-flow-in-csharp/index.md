@@ -4,7 +4,7 @@
   "lead": "Team 'Never Throw' vs. Team 'Always Throw'. In C#, you don't have to pick a side. Here is the hybrid architecture that uses the best of both worlds.",
   "isPublished": true,
   "publishedAt": "2026-01-30",
-  "openGraphImage": "posts/why-i-love-control-flow-in-csharp/og-image.png"
+  "openGraphImage": "posts/why-i-love-control-flow-in-csharp/og-image.jpg"
 }
 ```
 

@@ -4,6 +4,7 @@ global using System.ServiceModel.Syndication;
 global using System.Text;
 global using System.Xml;
 
+global using Blog.Core.StandardSite;
 global using Blog.Posts;
 
 global using FluentAssertions;

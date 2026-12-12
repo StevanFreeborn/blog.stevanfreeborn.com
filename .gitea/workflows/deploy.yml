@@ -41,7 +41,8 @@ jobs:
       - name: Build and push server image
         uses: docker/build-push-action@v7
         with:
-          context: src/Blog
+          context: src
+          file: src/Blog/Dockerfile
           platforms: linux/arm64
           push: true
           tags: ${{ secrets.DOCKERHUB_USERNAME }}/blog.stevanfreeborn.com:${{ steps.version.outputs.version }}
@@ -72,4 +73,49 @@ jobs:
           key: ${{ secrets.SSH_KEY }}
           script: |
             chmod +x blog.stevanfreeborn.com/deploy.ps1
-            sudo pwsh ./blog.stevanfreeborn.com/deploy.ps1 ${{ needs.build.outputs.version }}
+            sudo pwsh ./blog.stevanfreeborn.com/deploy.ps1 '${{ needs.build.outputs.version }}' '${{ secrets.STANDARD_SITE_DID }}' '${{ secrets.STANDARD_SITE_PUBLICATION_RKEY }}'
+  sync:
+    name: Sync Standard.site records
+    runs-on: ubuntu-latest
+    needs: deploy
+    env:
+      STANDARD_SITE_PDS_URL: ${{ secrets.STANDARD_SITE_PDS_URL }}
+      STANDARD_SITE_IDENTIFIER: ${{ secrets.STANDARD_SITE_IDENTIFIER }}
+      STANDARD_SITE_APP_PASSWORD: ${{ secrets.STANDARD_SITE_APP_PASSWORD }}
+      STANDARD_SITE_PUBLICATION_RKEY: ${{ secrets.STANDARD_SITE_PUBLICATION_RKEY }}
+      STANDARD_SITE_URL: ${{ secrets.STANDARD_SITE_URL }}
+    steps:
+      - name: Check Standard.site configuration
+        id: check
+        shell: bash
+        run: |
+          if [ -z "$STANDARD_SITE_PDS_URL" ] || [ -z "$STANDARD_SITE_IDENTIFIER" ] || [ -z "$STANDARD_SITE_APP_PASSWORD" ] || [ -z "$STANDARD_SITE_PUBLICATION_RKEY" ]; then
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "Standard.site secrets not configured; skipping PDS sync."
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Checkout repository
+        if: steps.check.outputs.enabled == 'true'
+        uses: actions/checkout@v7
+      - name: Setup .NET
+        if: steps.check.outputs.enabled == 'true'
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 11.0.x
+      - name: Install Native AOT dependencies
+        if: steps.check.outputs.enabled == 'true'
+        shell: bash
+        run: |
+          apt-get update
+          apt-get install -y clang zlib1g-dev
+      - name: Publish Blog.Cli (Native AOT)
+        if: steps.check.outputs.enabled == 'true'
+        run: dotnet publish src/Blog.Cli/Blog.Cli.csproj -c Release -r linux-x64 -o ./cli-publish
+      - name: Sync Standard.site records to PDS
+        if: steps.check.outputs.enabled == 'true'
+        run: |
+          ./cli-publish/Blog.Cli sync \
+            --posts-dir ./src/Blog/wwwroot/posts \
+            --wwwroot ./src/Blog/wwwroot \
+            --publication-icon ./src/Blog/wwwroot/site-icon.png

@@ -4,7 +4,7 @@
   "lead": "Learn how to integrate Onspring with Microsoft Graph API to automate calendar event creation. Step-by-step guide with setup for Microsoft and Onspring and video examples included.",
   "isPublished": true,
   "publishedAt": "2025-01-04",
-  "openGraphImage": "posts/how-to-automate-creating-microsoft-calendar-events-using-onspring/og-image.png",
+  "openGraphImage": "posts/how-to-automate-creating-microsoft-calendar-events-using-onspring/og-image.jpg",
 }
 ```
 
