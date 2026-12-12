@@ -153,6 +153,119 @@ public class ImageOptimizerTests
     decoded.Height.Should().Be(512);
   }
 
+  [Test]
+  public async Task OptimizeFileAsync_WhenNonOgImageInPostFolder_ItShouldNotModifyIndexMdOpenGraphImage()
+  {
+    var postDir = Path.Combine(_postsDir, "non-og-post");
+    Directory.CreateDirectory(postDir);
+
+    var diagramPngPath = Path.Combine(postDir, "diagram.png");
+    CreateTestPng(diagramPngPath, 1600, 900);
+
+    var indexPath = Path.Combine(postDir, "index.md");
+    const string originalIndex = """
+      ```json meta
+      {
+        "title": "Post With Diagram",
+        "lead": "Lead",
+        "isPublished": true,
+        "publishedAt": "2026-08-28",
+        "openGraphImage": "posts/non-og-post/og-image.png"
+      }
+      ```
+
+      Body content.
+      """;
+    await File.WriteAllTextAsync(indexPath, originalIndex);
+
+    var item = await ImageOptimizer.OptimizeFileAsync(diagramPngPath, indexPath, maxBytes: 1_000_000, maxWidth: 1200);
+
+    item.Status.Should().Be(OptimizationStatus.Optimized);
+    item.IndexMdUpdated.Should().BeFalse();
+    (await File.ReadAllTextAsync(indexPath)).Should().Be(originalIndex);
+  }
+
+  [Test]
+  public async Task OptimizeFileAsync_WhenBodyQuotesOpenGraphImageBeforeMetaBlock_ItShouldOnlyUpdateMetaBlock()
+  {
+    var postDir = Path.Combine(_postsDir, "quoted-post");
+    Directory.CreateDirectory(postDir);
+
+    var ogPngPath = Path.Combine(postDir, "og-image.png");
+    CreateTestPng(ogPngPath, 1600, 900);
+
+    var indexPath = Path.Combine(postDir, "index.md");
+    await File.WriteAllTextAsync(indexPath, """
+      ```json
+      {
+        "openGraphImage": "posts/other-post/og-image.png"
+      }
+      ```
+
+      ```json meta
+      {
+        "title": "Quoted Post",
+        "lead": "Lead",
+        "isPublished": true,
+        "publishedAt": "2026-08-28",
+        "openGraphImage": "posts/quoted-post/og-image.png"
+      }
+      ```
+
+      Body content.
+      """);
+
+    var item = await ImageOptimizer.OptimizeFileAsync(ogPngPath, indexPath, maxBytes: 1_000_000, maxWidth: 1200);
+
+    item.IndexMdUpdated.Should().BeTrue();
+    var updated = await File.ReadAllTextAsync(indexPath);
+    updated.Should().Contain("\"openGraphImage\": \"posts/other-post/og-image.png\"");
+    updated.Should().Contain("\"openGraphImage\": \"posts/quoted-post/og-image.jpg\"");
+  }
+
+  [Test]
+  public async Task OptimizeFileAsync_WhenImageCannotMeetMaxBytes_ItShouldThrowInvalidOperationException()
+  {
+    var postDir = Path.Combine(_postsDir, "impossible-post");
+    Directory.CreateDirectory(postDir);
+
+    var pngPath = Path.Combine(postDir, "og-image.png");
+    CreateTestPng(pngPath, 800, 420);
+
+    var act = async () => await ImageOptimizer.OptimizeFileAsync(pngPath, maxBytes: 10, maxWidth: 1200);
+
+    await act.Should().ThrowAsync<InvalidOperationException>()
+      .WithMessage("*10 bytes*");
+  }
+
+  [Test]
+  public async Task OptimizeFileAsync_WhenPngHasTransparentBackground_ItShouldCompositeOntoWhiteBeforeEncodingJpeg()
+  {
+    var postDir = Path.Combine(_postsDir, "transparent-post");
+    Directory.CreateDirectory(postDir);
+
+    var pngPath = Path.Combine(postDir, "og-image.png");
+
+    using (var bitmap = new SKBitmap(1400, 700, SKColorType.Rgba8888, SKAlphaType.Premul))
+    using (var canvas = new SKCanvas(bitmap))
+    {
+      canvas.Clear(SKColors.Transparent);
+      using var image = SKImage.FromBitmap(bitmap);
+      using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+      await using var stream = File.OpenWrite(pngPath);
+      data.SaveTo(stream);
+    }
+
+    var item = await ImageOptimizer.OptimizeFileAsync(pngPath, maxBytes: 1_000_000, maxWidth: 1200);
+
+    item.Status.Should().Be(OptimizationStatus.Optimized);
+    using var decoded = SKBitmap.Decode(item.OutputPath);
+    var centerPixel = decoded.GetPixel(decoded.Width / 2, decoded.Height / 2);
+    centerPixel.Red.Should().BeGreaterThanOrEqualTo(245);
+    centerPixel.Green.Should().BeGreaterThanOrEqualTo(245);
+    centerPixel.Blue.Should().BeGreaterThanOrEqualTo(245);
+  }
+
   private static void CreateTestPng(string path, int width, int height)
   {
     using var bitmap = new SKBitmap(width, height);
