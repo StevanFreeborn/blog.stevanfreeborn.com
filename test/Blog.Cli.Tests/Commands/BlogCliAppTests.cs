@@ -39,7 +39,7 @@ public class BlogCliAppTests
     var exitCode = await app.InvokeAsync(["tid"]);
 
     exitCode.Should().Be(0);
-    var rendered = output.ToString();
+    var rendered = System.Text.RegularExpressions.Regex.Replace(output.ToString(), @"\x1b\[[0-9;]*m", string.Empty);
     var match = System.Text.RegularExpressions.Regex.Match(rendered, @"\b[234567a-z]{13}\b");
     match.Success.Should().BeTrue($"expected a valid 13-character ATProto TID in output:\n{rendered}");
     AtProtoTid.IsValid(match.Value).Should().BeTrue($"'{match.Value}' should be a valid ATProto TID in output:\n{rendered}");
