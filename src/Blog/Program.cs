@@ -1,6 +1,7 @@
 using Blog.Extensions;
 
 using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.Extensions.Caching.Memory;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -9,7 +10,20 @@ builder.Services.Configure<StandardSiteOptions>(
   builder.Configuration.GetSection(StandardSiteOptions.SectionName)
 );
 builder.Services.AddSingleton<IFileSystem, FileSystem>();
-builder.Services.AddScoped<IPostService, FilePostService>();
+builder.Services.AddMemoryCache();
+builder.Services.AddScoped<FilePostService>();
+builder.Services.AddScoped<IPostService>(sp =>
+{
+  var filePostService = sp.GetRequiredService<FilePostService>();
+
+  if (builder.Environment.IsDevelopment())
+  {
+    return filePostService;
+  }
+
+  var memoryCache = sp.GetRequiredService<IMemoryCache>();
+  return new CachedPostService(filePostService, memoryCache);
+});
 
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddRazorComponents();
@@ -111,3 +125,5 @@ app
 app.MapRazorComponents<App>();
 
 app.Run();
+
+public partial class Program { }

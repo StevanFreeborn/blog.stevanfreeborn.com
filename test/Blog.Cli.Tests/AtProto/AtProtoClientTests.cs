@@ -40,11 +40,11 @@ public class AtProtoClientTests
         {
           "records": [
             {
-              "uri": "at://did:plc:testdid/site.standard.document/3m2first00001",
+              "uri": "at://did:plc:testdid/site.standard.document/3m2firstaaaaa",
               "cid": "bafyreione",
               "value": {
                 "$type": "site.standard.document",
-                "site": "at://did:plc:testdid/site.standard.publication/3m2pub0000001",
+                "site": "at://did:plc:testdid/site.standard.publication/3m2pubaaaaaaa",
                 "title": "First",
                 "publishedAt": "2026-01-01T00:00:00Z"
               }
@@ -64,11 +64,11 @@ public class AtProtoClientTests
         {
           "records": [
             {
-              "uri": "at://did:plc:testdid/site.standard.document/3m2second0002",
+              "uri": "at://did:plc:testdid/site.standard.document/3m2secondaaaa",
               "cid": "bafyreitwo",
               "value": {
                 "$type": "site.standard.document",
-                "site": "at://did:plc:testdid/site.standard.publication/3m2pub0000001",
+                "site": "at://did:plc:testdid/site.standard.publication/3m2pubaaaaaaa",
                 "title": "Second",
                 "publishedAt": "2026-01-02T00:00:00Z"
               }
@@ -87,8 +87,8 @@ public class AtProtoClientTests
     );
 
     records.Should().HaveCount(2);
-    records[0].Rkey.Should().Be("3m2first00001");
-    records[1].Rkey.Should().Be("3m2second0002");
+    records[0].Rkey.Should().Be("3m2firstaaaaa");
+    records[1].Rkey.Should().Be("3m2secondaaaa");
     mockHttp.VerifyNoOutstandingExpectation();
   }
 
@@ -99,8 +99,8 @@ public class AtProtoClientTests
     mockHttp
       .Expect(HttpMethod.Post, $"{PdsUrl}/xrpc/com.atproto.repo.putRecord")
       .WithHeaders("Authorization", "Bearer jwt-token")
-      .WithPartialContent("\"rkey\":\"3m2pub0000001\"")
-      .Respond("application/json", """{"uri":"at://did:plc:testdid/site.standard.publication/3m2pub0000001","cid":"bafyreipub"}""");
+      .WithPartialContent("\"rkey\":\"3m2pubaaaaaaa\"")
+      .Respond("application/json", """{"uri":"at://did:plc:testdid/site.standard.publication/3m2pubaaaaaaa","cid":"bafyreipub"}""");
 
     var client = new AtProtoClient(mockHttp.ToHttpClient());
 
@@ -108,7 +108,7 @@ public class AtProtoClientTests
     {
       Repo = "did:plc:testdid",
       Collection = StandardSiteUriBuilder.PublicationCollection,
-      Rkey = "3m2pub0000001",
+      Rkey = "3m2pubaaaaaaa",
       Record = new PublicationRecord
       {
         Url = "https://blog.stevanfreeborn.com",
@@ -123,7 +123,7 @@ public class AtProtoClientTests
       AtProtoJsonContext.Default.PutRecordRequestPublicationRecord
     );
 
-    response.Uri.Should().Be("at://did:plc:testdid/site.standard.publication/3m2pub0000001");
+    response.Uri.Should().Be("at://did:plc:testdid/site.standard.publication/3m2pubaaaaaaa");
     mockHttp.VerifyNoOutstandingExpectation();
   }
 
@@ -173,5 +173,155 @@ public class AtProtoClientTests
 
     await act.Should().ThrowAsync<HttpRequestException>()
       .WithMessage("*401*AuthenticationRequired*");
+  }
+
+  [Test]
+  public async Task CreateSessionAsync_WhenTooManyRequestsThenOk_ItShouldRetryAndSucceed()
+  {
+    using var mockHttp = new MockHttpMessageHandler();
+    mockHttp
+      .Expect(HttpMethod.Post, $"{PdsUrl}/xrpc/com.atproto.server.createSession")
+      .Respond(_ =>
+      {
+        var res = new HttpResponseMessage(HttpStatusCode.TooManyRequests);
+        res.Headers.RetryAfter = new RetryConditionHeaderValue(TimeSpan.Zero);
+        return res;
+      });
+    mockHttp
+      .Expect(HttpMethod.Post, $"{PdsUrl}/xrpc/com.atproto.server.createSession")
+      .Respond("application/json", """{"did":"did:plc:testdid","handle":"stevan.bsky.social","accessJwt":"jwt-token","refreshJwt":"refresh-token"}""");
+
+    var client = new AtProtoClient(mockHttp.ToHttpClient(), maxRetries: 2, baseRetryDelay: TimeSpan.Zero);
+
+    var session = await client.CreateSessionAsync(PdsUrl, "stevan.bsky.social", "secret");
+
+    session.Did.Should().Be("did:plc:testdid");
+    mockHttp.VerifyNoOutstandingExpectation();
+  }
+
+  [Test]
+  public async Task PutRecordAsync_WhenTransient503ThenOk_ItShouldRetryWithFreshRequestAndSucceed()
+  {
+    using var mockHttp = new MockHttpMessageHandler();
+    mockHttp
+      .Expect(HttpMethod.Post, $"{PdsUrl}/xrpc/com.atproto.repo.putRecord")
+      .Respond(HttpStatusCode.ServiceUnavailable, "text/plain", "temporarily unavailable");
+    mockHttp
+      .Expect(HttpMethod.Post, $"{PdsUrl}/xrpc/com.atproto.repo.putRecord")
+      .WithHeaders("Authorization", "Bearer jwt-token")
+      .WithPartialContent("\"rkey\":\"3m2pubaaaaaaa\"")
+      .Respond("application/json", """{"uri":"at://did:plc:testdid/site.standard.publication/3m2pubaaaaaaa","cid":"bafyreipub"}""");
+
+    var client = new AtProtoClient(mockHttp.ToHttpClient(), maxRetries: 2, baseRetryDelay: TimeSpan.Zero);
+    var request = new PutRecordRequest<PublicationRecord>
+    {
+      Repo = "did:plc:testdid",
+      Collection = StandardSiteUriBuilder.PublicationCollection,
+      Rkey = "3m2pubaaaaaaa",
+      Record = new PublicationRecord { Url = "https://blog.stevanfreeborn.com", Name = "journal" },
+    };
+
+    var response = await client.PutRecordAsync(
+      PdsUrl,
+      "jwt-token",
+      request,
+      AtProtoJsonContext.Default.PutRecordRequestPublicationRecord
+    );
+
+    response.Uri.Should().Be("at://did:plc:testdid/site.standard.publication/3m2pubaaaaaaa");
+    mockHttp.VerifyNoOutstandingExpectation();
+  }
+
+  [Test]
+  public async Task PutRecordAsync_When503PersistsPastMaxRetries_ItShouldThrowHttpRequestException()
+  {
+    using var mockHttp = new MockHttpMessageHandler();
+    mockHttp.Expect(HttpMethod.Post, $"{PdsUrl}/xrpc/com.atproto.repo.putRecord").Respond(HttpStatusCode.ServiceUnavailable, "text/plain", "down 1");
+    mockHttp.Expect(HttpMethod.Post, $"{PdsUrl}/xrpc/com.atproto.repo.putRecord").Respond(HttpStatusCode.ServiceUnavailable, "text/plain", "down 2");
+    mockHttp.Expect(HttpMethod.Post, $"{PdsUrl}/xrpc/com.atproto.repo.putRecord").Respond(HttpStatusCode.ServiceUnavailable, "text/plain", "down 3");
+
+    var client = new AtProtoClient(mockHttp.ToHttpClient(), maxRetries: 2, baseRetryDelay: TimeSpan.Zero);
+    var request = new PutRecordRequest<PublicationRecord>
+    {
+      Repo = "did:plc:testdid",
+      Collection = StandardSiteUriBuilder.PublicationCollection,
+      Rkey = "3m2pubaaaaaaa",
+      Record = new PublicationRecord { Url = "https://blog.stevanfreeborn.com", Name = "journal" },
+    };
+
+    var act = async () => await client.PutRecordAsync(
+      PdsUrl,
+      "jwt-token",
+      request,
+      AtProtoJsonContext.Default.PutRecordRequestPublicationRecord
+    );
+
+    await act.Should().ThrowAsync<HttpRequestException>()
+      .WithMessage("*503*down 3*");
+    mockHttp.VerifyNoOutstandingExpectation();
+  }
+
+  [Test]
+  public async Task PutRecordAsync_WhenBadRequest_ItShouldNotRetry()
+  {
+    var attempts = 0;
+    using var mockHttp = new MockHttpMessageHandler();
+    mockHttp
+      .When(HttpMethod.Post, $"{PdsUrl}/xrpc/com.atproto.repo.putRecord")
+      .Respond(_ =>
+      {
+        attempts++;
+        return new HttpResponseMessage(HttpStatusCode.BadRequest)
+        {
+          Content = new StringContent("""{"error":"InvalidRecord"}""", Encoding.UTF8, "application/json"),
+        };
+      });
+
+    var client = new AtProtoClient(mockHttp.ToHttpClient(), maxRetries: 3, baseRetryDelay: TimeSpan.Zero);
+    var request = new PutRecordRequest<PublicationRecord>
+    {
+      Repo = "did:plc:testdid",
+      Collection = StandardSiteUriBuilder.PublicationCollection,
+      Rkey = "3m2pubaaaaaaa",
+      Record = new PublicationRecord { Url = "https://blog.stevanfreeborn.com", Name = "journal" },
+    };
+
+    var act = async () => await client.PutRecordAsync(
+      PdsUrl,
+      "jwt-token",
+      request,
+      AtProtoJsonContext.Default.PutRecordRequestPublicationRecord
+    );
+
+    await act.Should().ThrowAsync<HttpRequestException>()
+      .WithMessage("*400*InvalidRecord*");
+    attempts.Should().Be(1);
+  }
+
+  [Test]
+  public async Task ListRecordsAsync_WhenSecondPageFails_ItShouldThrowHttpRequestException()
+  {
+    using var mockHttp = new MockHttpMessageHandler();
+    mockHttp
+      .Expect(HttpMethod.Get, $"{PdsUrl}/xrpc/com.atproto.repo.listRecords")
+      .WithQueryString("repo", "did:plc:testdid")
+      .Respond("application/json", """{"records":[],"cursor":"page-2"}""");
+    mockHttp
+      .Expect(HttpMethod.Get, $"{PdsUrl}/xrpc/com.atproto.repo.listRecords")
+      .WithQueryString("cursor", "page-2")
+      .Respond(HttpStatusCode.BadRequest, "application/json", """{"error":"InvalidCursor"}""");
+
+    var client = new AtProtoClient(mockHttp.ToHttpClient(), maxRetries: 2, baseRetryDelay: TimeSpan.Zero);
+
+    var act = async () => await client.ListRecordsAsync(
+      PdsUrl,
+      "did:plc:testdid",
+      StandardSiteUriBuilder.DocumentCollection,
+      AtProtoJsonContext.Default.ListRecordsResponseDocumentRecord
+    );
+
+    await act.Should().ThrowAsync<HttpRequestException>()
+      .WithMessage("*400*InvalidCursor*");
+    mockHttp.VerifyNoOutstandingExpectation();
   }
 }

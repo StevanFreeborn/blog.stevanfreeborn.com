@@ -40,14 +40,14 @@ class FilePostService(
         }
 
         var postText = await _fileSystem.File.ReadAllTextAsync(indexFilePath);
-        var parsedPost = PostMarkdownParser.Parse(postText, string.Empty);
+        var post = PostMarkdownParser.ParseMetadata(postText, string.Empty);
 
-        if (parsedPost is null || parsedPost.Post.IsPublished is false)
+        if (post is null || post.IsPublished is false)
         {
           continue;
         }
 
-        var finalPost = parsedPost.Post with
+        var finalPost = post with
         {
           Slug = _fileSystem.Path.GetFileName(subDirectory),
         };
@@ -75,7 +75,12 @@ class FilePostService(
       }
 
       var postText = await _fileSystem.File.ReadAllTextAsync(postPath);
-      var parsedPost = PostMarkdownParser.Parse(postText, slug);
+      var parsedPost = PostMarkdownParser.Parse(
+        postText,
+        slug,
+        includeHtml: true,
+        includePlainText: false
+      );
 
       if (parsedPost is null || parsedPost.Post.IsPublished is false)
       {

@@ -45,4 +45,13 @@ public class HomeTests : BlogTest
     var posts = Page.GetByRole(AriaRole.Article);
     await Expect(posts).ToHaveCountAsync(2);
   }
+
+  [Test]
+  public async Task Home_WhenNavigatedTo_ItShouldRenderCanonicalLink()
+  {
+    await Page.GotoAsync("/");
+    var link = Page.Locator("head link[rel='canonical']");
+
+    await Expect(link).ToHaveAttributeAsync("href", "https://blog.stevanfreeborn.com/");
+  }
 }

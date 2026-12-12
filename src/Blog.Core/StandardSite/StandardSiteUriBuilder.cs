@@ -11,9 +11,21 @@ public static class StandardSiteUriBuilder
   {
     ArgumentNullException.ThrowIfNull(post);
 
-    return string.IsNullOrWhiteSpace(post.StandardDocumentRkey) is false
-      ? post.StandardDocumentRkey.Trim()
-      : AtProtoTid.FromPost(post.PublishedAt, post.Slug);
+    if (string.IsNullOrWhiteSpace(post.StandardDocumentRkey) is false)
+    {
+      var trimmed = post.StandardDocumentRkey.Trim();
+
+      if (AtProtoTid.IsValid(trimmed) is false)
+      {
+        throw new FormatException(
+          $"Invalid StandardDocumentRkey '{post.StandardDocumentRkey}' for post '{post.Slug}'. Expected a 13-character ATProto TID."
+        );
+      }
+
+      return trimmed;
+    }
+
+    return AtProtoTid.FromPost(post.PublishedAt, post.Slug);
   }
 
   public static string BuildPublicationUri(string did, string rkey)
@@ -46,12 +58,39 @@ public static class StandardSiteUriBuilder
     ArgumentNullException.ThrowIfNull(options);
     ArgumentNullException.ThrowIfNull(post);
 
-    if (string.IsNullOrWhiteSpace(options.Did))
+    if (options.IsConfigured is false)
     {
       return null;
     }
 
     var rkey = ResolveDocumentRkey(post);
     return BuildDocumentUri(options.Did, rkey);
+  }
+
+  public static string? TryBuildCanonicalUrl(StandardSiteOptions options, string? path = null)
+  {
+    ArgumentNullException.ThrowIfNull(options);
+
+    if (string.IsNullOrWhiteSpace(options.SiteUrl))
+    {
+      return null;
+    }
+
+    var trimmedSiteUrl = options.SiteUrl.Trim();
+
+    if (
+      Uri.TryCreate(trimmedSiteUrl, UriKind.Absolute, out var uri) is false ||
+      (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)
+    )
+    {
+      return null;
+    }
+
+    var baseUrl = trimmedSiteUrl.TrimEnd('/');
+    var trimmedPath = path?.Trim('/');
+
+    return string.IsNullOrWhiteSpace(trimmedPath)
+      ? $"{baseUrl}/"
+      : $"{baseUrl}/{trimmedPath}";
   }
 }

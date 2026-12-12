@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 
 using Markdig;
@@ -57,7 +58,29 @@ public class PostMetadataTests
 
     post.Should().NotBeNull($"deserialized Post from '{filePath}' should not be null.");
     post.Title.Should().NotBeNullOrWhiteSpace($"post in '{filePath}' must have a title.");
+    new StringInfo(post.Title).LengthInTextElements.Should().BeLessThanOrEqualTo(
+      500,
+      $"post title in '{filePath}' must be <= 500 graphemes for Standard.site lexicon."
+    );
+    Encoding.UTF8.GetByteCount(post.Title).Should().BeLessThanOrEqualTo(
+      5000,
+      $"post title in '{filePath}' must be <= 5000 UTF-8 bytes for Standard.site lexicon."
+    );
     post.Lead.Should().NotBeNullOrWhiteSpace($"post in '{filePath}' must have a lead summary.");
+    new StringInfo(post.Lead).LengthInTextElements.Should().BeLessThanOrEqualTo(
+      3000,
+      $"post lead in '{filePath}' must be <= 3000 graphemes for Standard.site lexicon."
+    );
+    Encoding.UTF8.GetByteCount(post.Lead).Should().BeLessThanOrEqualTo(
+      30000,
+      $"post lead in '{filePath}' must be <= 30000 UTF-8 bytes for Standard.site lexicon."
+    );
+    if (string.IsNullOrWhiteSpace(post.StandardDocumentRkey) is false)
+    {
+      AtProtoTid.IsValid(post.StandardDocumentRkey.Trim()).Should().BeTrue(
+        $"standardDocumentRkey '{post.StandardDocumentRkey}' in '{filePath}' must be a valid 13-character ATProto TID."
+      );
+    }
     post.PublishedAt.Should().NotBe(default, $"post in '{filePath}' must have a valid published date.");
     post.OpenGraphImage.Should().NotBeNullOrWhiteSpace($"post in '{filePath}' must have an openGraphImage path.");
 
@@ -80,30 +103,19 @@ public class PostMetadataTests
   public async Task PublishedPosts_ShouldHaveUniqueValidStandardSiteDocumentTids()
   {
     var postsDir = GetPostsDirectory();
-    var directories = Directory.GetDirectories(postsDir);
+    var entries = await PostDirectoryReader.ReadPostsAsync(
+      postsDir,
+      includeUnpublished: false,
+      includeHtml: false,
+      includePlainText: false
+    );
     var seen = new HashSet<string>(StringComparer.Ordinal);
 
-    foreach (var directory in directories)
+    foreach (var entry in entries)
     {
-      var indexFile = Path.Combine(directory, "index.md");
-
-      if (File.Exists(indexFile) is false)
-      {
-        continue;
-      }
-
-      var markdown = await File.ReadAllTextAsync(indexFile);
-      var slug = Path.GetFileName(directory);
-      var parsed = PostMarkdownParser.Parse(markdown, slug);
-
-      if (parsed is null || parsed.Post.IsPublished is false)
-      {
-        continue;
-      }
-
-      var rkey = StandardSiteUriBuilder.ResolveDocumentRkey(parsed.Post);
-      AtProtoTid.IsValid(rkey).Should().BeTrue($"resolved rkey '{rkey}' for '{slug}' should be a valid ATProto TID.");
-      seen.Add(rkey).Should().BeTrue($"resolved rkey '{rkey}' for '{slug}' should not collide with another post.");
+      var rkey = StandardSiteUriBuilder.ResolveDocumentRkey(entry.ParsedPost.Post);
+      AtProtoTid.IsValid(rkey).Should().BeTrue($"resolved rkey '{rkey}' for '{entry.Slug}' should be a valid ATProto TID.");
+      seen.Add(rkey).Should().BeTrue($"resolved rkey '{rkey}' for '{entry.Slug}' should not collide with another post.");
     }
 
     seen.Should().NotBeEmpty();

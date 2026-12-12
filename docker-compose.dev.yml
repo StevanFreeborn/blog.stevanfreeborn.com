@@ -8,6 +8,10 @@ services:
       dockerfile: Blog/Dockerfile
     volumes:
       - ./src:/src
+      - /src/Blog/bin
+      - /src/Blog/obj
+      - /src/Blog.Core/bin
+      - /src/Blog.Core/obj
       - '~/.aspnet/https:/root/.aspnet/https'
     ports:
       - '4500:4500'

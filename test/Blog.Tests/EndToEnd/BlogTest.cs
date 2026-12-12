@@ -3,12 +3,10 @@ namespace Blog.Tests.EndToEnd;
 [TestFixture]
 public abstract class BlogTest : PageTest
 {
-  private static readonly BlogHostFactory<Program> Factory = new();
-
   public override BrowserNewContextOptions ContextOptions()
   {
     var options = base.ContextOptions();
-    options.BaseURL = Factory.ServerAddress;
+    options.BaseURL = EndToEndTestFixture.Factory.ServerAddress;
     return options;
   }
 

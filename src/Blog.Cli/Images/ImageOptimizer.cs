@@ -2,6 +2,9 @@ using System.Text.RegularExpressions;
 
 using Blog.Posts;
 
+using Markdig;
+using Markdig.Syntax;
+
 using SkiaSharp;
 
 namespace Blog.Cli.Images;
@@ -27,6 +30,7 @@ public sealed record ImageOptimizationItem(
 
 public static partial class ImageOptimizer
 {
+  private const string MetaFence = "meta";
   private const int DefaultQuality = 88;
   private const int MinQuality = 45;
   private const int QualityStep = 5;
@@ -44,34 +48,25 @@ public static partial class ImageOptimizer
     CancellationToken cancellationToken = default
   )
   {
-    if (Directory.Exists(postsDirectory) is false)
-    {
-      throw new DirectoryNotFoundException($"Posts directory '{postsDirectory}' does not exist.");
-    }
+    var entries = await PostDirectoryReader.ReadPostsAsync(
+      postsDirectory,
+      includeUnpublished: true,
+      includeHtml: false,
+      includePlainText: false,
+      cancellationToken: cancellationToken
+    );
 
     var wwwrootDirectory = Path.GetFullPath(Path.Combine(postsDirectory, ".."));
     var results = new List<ImageOptimizationItem>();
-    var subDirectories = Directory.GetDirectories(postsDirectory).OrderBy(x => x, StringComparer.Ordinal);
 
-    foreach (var subDirectory in subDirectories)
+    foreach (var entry in entries.OrderBy(x => x.IndexPath, StringComparer.Ordinal))
     {
-      var indexPath = Path.Combine(subDirectory, "index.md");
-
-      if (File.Exists(indexPath) is false)
+      if (string.IsNullOrWhiteSpace(entry.ParsedPost.Post.OpenGraphImage))
       {
         continue;
       }
 
-      var markdown = await File.ReadAllTextAsync(indexPath, cancellationToken);
-      var slug = Path.GetFileName(subDirectory);
-      var parsed = PostMarkdownParser.Parse(markdown, slug);
-
-      if (parsed is null || string.IsNullOrWhiteSpace(parsed.Post.OpenGraphImage))
-      {
-        continue;
-      }
-
-      var relativePath = parsed.Post.OpenGraphImage
+      var relativePath = entry.ParsedPost.Post.OpenGraphImage
         .TrimStart('/')
         .Replace('/', Path.DirectorySeparatorChar);
       var imagePath = Path.Combine(wwwrootDirectory, relativePath);
@@ -81,7 +76,7 @@ public static partial class ImageOptimizer
         continue;
       }
 
-      var item = await OptimizeFileAsync(imagePath, indexPath, maxBytes, maxWidth, dryRun, cancellationToken);
+      var item = await OptimizeFileAsync(imagePath, entry.IndexPath, maxBytes, maxWidth, dryRun, cancellationToken);
       results.Add(item);
     }
 
@@ -103,14 +98,7 @@ public static partial class ImageOptimizer
     }
 
     var originalBytes = await File.ReadAllBytesAsync(imagePath, cancellationToken);
-    int originalWidth;
-    int originalHeight;
-
-    using (var probe = SKBitmap.Decode(originalBytes) ?? throw new InvalidOperationException($"Could not decode image '{imagePath}'."))
-    {
-      originalWidth = probe.Width;
-      originalHeight = probe.Height;
-    }
+    var (originalWidth, originalHeight) = ProbeDimensions(originalBytes, imagePath);
 
     if (originalBytes.Length <= maxBytes && originalWidth <= maxWidth)
     {
@@ -128,45 +116,48 @@ public static partial class ImageOptimizer
       );
     }
 
+    using var decoded = SKBitmap.Decode(originalBytes)
+      ?? throw new InvalidOperationException($"Could not decode image '{imagePath}'.");
+    using var whiteComposited = decoded.AlphaType == SKAlphaType.Opaque ? null : CompositeOntoWhite(decoded);
+    var sourceBitmap = whiteComposited ?? decoded;
+
     var (encodedBytes, finalWidth, finalHeight) = EncodeToJpegUnderLimit(
-      originalBytes,
+      sourceBitmap,
       maxBytes,
       maxWidth
     );
 
     var outputPath = Path.ChangeExtension(imagePath, ".jpg");
-    var indexUpdated = false;
+    var oldFileName = Path.GetFileName(imagePath);
+    var newFileName = Path.GetFileName(outputPath);
+
+    string? updatedIndexContent = null;
+
+    if (
+      string.IsNullOrWhiteSpace(indexMdPath) is false &&
+      File.Exists(indexMdPath) &&
+      string.Equals(oldFileName, newFileName, StringComparison.Ordinal) is false
+    )
+    {
+      var currentIndexContent = await File.ReadAllTextAsync(indexMdPath, cancellationToken);
+      updatedIndexContent = ComputeUpdatedIndexMdContent(currentIndexContent, oldFileName, newFileName);
+    }
+
+    var indexUpdated = updatedIndexContent is not null;
 
     if (dryRun is false)
     {
       await File.WriteAllBytesAsync(outputPath, encodedBytes, cancellationToken);
 
+      if (updatedIndexContent is not null)
+      {
+        await File.WriteAllTextAsync(indexMdPath!, updatedIndexContent, cancellationToken);
+      }
+
       if (string.Equals(imagePath, outputPath, StringComparison.OrdinalIgnoreCase) is false && File.Exists(imagePath))
       {
         File.Delete(imagePath);
       }
-
-      if (string.IsNullOrWhiteSpace(indexMdPath) is false && File.Exists(indexMdPath))
-      {
-        var oldFileName = Path.GetFileName(imagePath);
-        var newFileName = Path.GetFileName(outputPath);
-
-        if (string.Equals(oldFileName, newFileName, StringComparison.Ordinal) is false)
-        {
-          indexUpdated = await UpdateIndexMdOpenGraphImageAsync(
-            indexMdPath,
-            oldFileName,
-            newFileName,
-            cancellationToken
-          );
-        }
-      }
-    }
-    else if (string.IsNullOrWhiteSpace(indexMdPath) is false)
-    {
-      var oldFileName = Path.GetFileName(imagePath);
-      var newFileName = Path.GetFileName(outputPath);
-      indexUpdated = string.Equals(oldFileName, newFileName, StringComparison.Ordinal) is false;
     }
 
     return new ImageOptimizationItem(
@@ -244,13 +235,30 @@ public static partial class ImageOptimizer
     return (outputBytes.Length, size, size);
   }
 
+  private static (int width, int height) ProbeDimensions(byte[] originalBytes, string imagePath)
+  {
+    using var stream = new MemoryStream(originalBytes);
+    using var codec = SKCodec.Create(stream)
+      ?? throw new InvalidOperationException($"Could not decode image '{imagePath}'.");
+
+    return (codec.Info.Width, codec.Info.Height);
+  }
+
+  private static SKBitmap CompositeOntoWhite(SKBitmap source)
+  {
+    var opaque = new SKBitmap(source.Width, source.Height, SKColorType.Rgba8888, SKAlphaType.Opaque);
+    using var canvas = new SKCanvas(opaque);
+    canvas.Clear(SKColors.White);
+    canvas.DrawBitmap(source, 0f, 0f, SKSamplingOptions.Default);
+    return opaque;
+  }
+
   private static (byte[] bytes, int width, int height) EncodeToJpegUnderLimit(
-    byte[] sourceBytes,
+    SKBitmap original,
     int maxBytes,
     int maxWidth
   )
   {
-    using var original = SKBitmap.Decode(sourceBytes) ?? throw new InvalidOperationException("Could not decode image bytes.");
     var targetWidth = Math.Min(original.Width, maxWidth);
 
     while (true)
@@ -269,10 +277,12 @@ public static partial class ImageOptimizer
       try
       {
         using var image = SKImage.FromBitmap(working);
+        long smallestSize = 0;
 
         for (var quality = DefaultQuality; quality >= MinQuality; quality -= QualityStep)
         {
           using var data = image.Encode(SKEncodedImageFormat.Jpeg, quality);
+          smallestSize = data.Size;
 
           if (data.Size <= maxBytes)
           {
@@ -282,8 +292,9 @@ public static partial class ImageOptimizer
 
         if (targetWidth <= 320)
         {
-          using var fallbackData = image.Encode(SKEncodedImageFormat.Jpeg, MinQuality);
-          return (fallbackData.ToArray(), working.Width, working.Height);
+          throw new InvalidOperationException(
+            $"Unable to compress image under {maxBytes:N0} bytes (smallest size at {working.Width}x{working.Height} was {smallestSize:N0} bytes)."
+          );
         }
 
         targetWidth = Math.Max(320, (int)(working.Width * 0.85));
@@ -295,35 +306,57 @@ public static partial class ImageOptimizer
     }
   }
 
-  private static async Task<bool> UpdateIndexMdOpenGraphImageAsync(
-    string indexMdPath,
+  private static string? ComputeUpdatedIndexMdContent(
+    string content,
     string oldFileName,
-    string newFileName,
-    CancellationToken cancellationToken
+    string newFileName
   )
   {
-    var content = await File.ReadAllTextAsync(indexMdPath, cancellationToken);
+    var document = Markdown.Parse(content);
+    var metaBlock = document
+      .OfType<FencedCodeBlock>()
+      .FirstOrDefault(block =>
+        block.Arguments is not null &&
+        block.Arguments.Contains(MetaFence)
+      );
 
-    var updated = OpenGraphImageJsonRegex().Replace(
-      content,
+    if (metaBlock is null)
+    {
+      return null;
+    }
+
+    var start = metaBlock.Span.Start;
+    var length = Math.Min(content.Length - start, metaBlock.Span.End - start + 1);
+    var metaSlice = content.Substring(start, length);
+
+    var updatedSlice = OpenGraphImageJsonRegex().Replace(
+      metaSlice,
       match =>
       {
         var currentValue = match.Groups[2].Value;
-        var nextValue = currentValue.EndsWith(oldFileName, StringComparison.OrdinalIgnoreCase)
-          ? string.Concat(currentValue.AsSpan(0, currentValue.Length - oldFileName.Length), newFileName)
-          : Path.ChangeExtension(currentValue, ".jpg").Replace('\\', '/');
+        var normalizedCurrent = currentValue.Replace('\\', '/');
+        var currentFileName = Path.GetFileName(normalizedCurrent);
+
+        if (string.Equals(currentFileName, oldFileName, StringComparison.OrdinalIgnoreCase) is false)
+        {
+          return match.Value;
+        }
+
+        var nextValue = string.Concat(
+          currentValue.AsSpan(0, currentValue.Length - currentFileName.Length),
+          newFileName
+        );
 
         return $"{match.Groups[1].Value}{nextValue}{match.Groups[3].Value}";
       },
       1
     );
 
-    if (string.Equals(content, updated, StringComparison.Ordinal))
+    if (string.Equals(metaSlice, updatedSlice, StringComparison.Ordinal))
     {
-      return false;
+      return null;
     }
 
-    await File.WriteAllTextAsync(indexMdPath, updated, cancellationToken);
-    return true;
+    return string.Concat(content.AsSpan(0, start), updatedSlice, content.AsSpan(start + length));
   }
 }

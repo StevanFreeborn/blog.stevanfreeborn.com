@@ -36,11 +36,10 @@ public static class CliConfigLoader
 {
   public static StandardSiteCliSettings Load(
     string? explicitConfigPath = null,
-    string? baseDirectory = null
+    string? baseDirectory = null,
+    string? currentDirectory = null
   )
   {
-    string? resolvedPath = null;
-
     if (string.IsNullOrWhiteSpace(explicitConfigPath) is false)
     {
       var fullExplicitPath = Path.GetFullPath(explicitConfigPath);
@@ -53,27 +52,41 @@ public static class CliConfigLoader
         );
       }
 
-      resolvedPath = fullExplicitPath;
+      return ReadSettings(fullExplicitPath) ?? new StandardSiteCliSettings();
     }
-    else
+
+    var effectiveCurrentDirectory = currentDirectory ?? Directory.GetCurrentDirectory();
+    var effectiveBaseDirectory = baseDirectory ?? AppContext.BaseDirectory;
+
+    var candidates = new[]
     {
-      var candidates = new[]
+      Path.Combine(effectiveCurrentDirectory, "src", "Blog.Cli", "appsettings.json"),
+      Path.Combine(effectiveBaseDirectory, "appsettings.json"),
+      Path.Combine(effectiveCurrentDirectory, "appsettings.json"),
+    };
+
+    foreach (var candidate in candidates)
+    {
+      if (File.Exists(candidate) is false)
       {
-        Path.Combine(Directory.GetCurrentDirectory(), "appsettings.json"),
-        Path.Combine(baseDirectory ?? AppContext.BaseDirectory, "appsettings.json"),
-        Path.Combine(Directory.GetCurrentDirectory(), "src", "Blog.Cli", "appsettings.json"),
-      };
+        continue;
+      }
 
-      resolvedPath = candidates.FirstOrDefault(File.Exists);
+      var settings = ReadSettings(candidate);
+
+      if (settings is not null)
+      {
+        return settings;
+      }
     }
 
-    if (resolvedPath is null)
-    {
-      return new StandardSiteCliSettings();
-    }
+    return new StandardSiteCliSettings();
+  }
 
-    var json = File.ReadAllText(resolvedPath);
+  private static StandardSiteCliSettings? ReadSettings(string path)
+  {
+    var json = File.ReadAllText(path);
     var parsed = JsonSerializer.Deserialize(json, CliConfigJsonContext.Default.CliAppSettings);
-    return parsed?.StandardSite ?? new StandardSiteCliSettings();
+    return parsed?.StandardSite;
   }
 }

@@ -102,7 +102,7 @@ public class BlogCliAppTests
       "--pds-url", "https://pds.example.com",
       "--identifier", "stevan.bsky.social",
       "--app-password", "secret",
-      "--publication-rkey", "3m2testpubrkey",
+      "--publication-rkey", "3m2testpubrky",
       "--dry-run",
     ]);
 
@@ -134,11 +134,11 @@ public class BlogCliAppTests
     mockHttp
       .Expect(HttpMethod.Post, "https://pds.example.com/xrpc/com.atproto.repo.putRecord")
       .WithPartialContent("\"url\":\"https://blog.stevanfreeborn.com\"")
-      .Respond("application/json", """{"uri":"at://did:plc:testdid/site.standard.publication/3m2testpubrkey","cid":"bafyreipub"}""");
+      .Respond("application/json", """{"uri":"at://did:plc:testdid/site.standard.publication/3m2testpubrky","cid":"bafyreipub"}""");
     mockHttp
       .Expect(HttpMethod.Post, "https://pds.example.com/xrpc/com.atproto.repo.putRecord")
       .WithPartialContent(StandardSiteUriBuilder.DocumentCollection)
-      .Respond("application/json", """{"uri":"at://did:plc:testdid/site.standard.document/3m2doc0000001","cid":"bafyreidoc"}""");
+      .Respond("application/json", """{"uri":"at://did:plc:testdid/site.standard.document/3m2docaaaaaaa","cid":"bafyreidoc"}""");
 
     var (app, _) = CreateTestApp(
       clientFactory: () => new AtProtoClient(mockHttp.ToHttpClient()),
@@ -153,7 +153,7 @@ public class BlogCliAppTests
       "--pds-url", "https://pds.example.com",
       "--identifier", "stevan.bsky.social",
       "--app-password", "secret",
-      "--publication-rkey", "3m2testpubrkey",
+      "--publication-rkey", "3m2testpubrky",
     ]);
 
     exitCode.Should().Be(0);
@@ -208,7 +208,7 @@ public class BlogCliAppTests
           "PdsUrl": "https://pds-from-config.example.com",
           "Identifier": "config.bsky.social",
           "AppPassword": "config-password",
-          "PublicationRkey": "3m2configrkey1",
+          "PublicationRkey": "3m2configrky2",
           "SiteUrl": "https://from-config.example.com",
           "PostsDirectory": "{{_postsDir.Replace("\\", "\\\\")}}",
           "WwwrootDirectory": "{{_wwwrootDir.Replace("\\", "\\\\")}}"
@@ -233,11 +233,11 @@ public class BlogCliAppTests
     mockHttp
       .Expect(HttpMethod.Post, "https://pds-from-env.example.com/xrpc/com.atproto.repo.putRecord")
       .WithPartialContent("\"url\":\"https://from-cli.example.com\"")
-      .Respond("application/json", """{"uri":"at://did:plc:testdid/site.standard.publication/3m2configrkey1","cid":"bafyreipub"}""");
+      .Respond("application/json", """{"uri":"at://did:plc:testdid/site.standard.publication/3m2configrky2","cid":"bafyreipub"}""");
     mockHttp
       .Expect(HttpMethod.Post, "https://pds-from-env.example.com/xrpc/com.atproto.repo.putRecord")
       .WithPartialContent(StandardSiteUriBuilder.DocumentCollection)
-      .Respond("application/json", """{"uri":"at://did:plc:testdid/site.standard.document/3m2doc0000001","cid":"bafyreidoc"}""");
+      .Respond("application/json", """{"uri":"at://did:plc:testdid/site.standard.document/3m2docaaaaaaa","cid":"bafyreidoc"}""");
 
     var (app, _) = CreateTestApp(
       clientFactory: () => new AtProtoClient(mockHttp.ToHttpClient()),
@@ -269,6 +269,7 @@ public class BlogCliAppTests
     {
       Ansi = AnsiSupport.No,
       ColorSystem = ColorSystemSupport.NoColors,
+      Interactive = InteractionSupport.No,
       Out = new AnsiConsoleOutput(writer),
     });
 

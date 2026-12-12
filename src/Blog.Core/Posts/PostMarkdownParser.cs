@@ -18,7 +18,17 @@ public static partial class PostMarkdownParser
   [GeneratedRegex("<[^>]+>")]
   private static partial Regex HtmlTagRegex();
 
-  public static ParsedPost? Parse(string markdownText, string slug)
+  public static Post? ParseMetadata(string markdownText, string slug)
+  {
+    return Parse(markdownText, slug, includeHtml: false, includePlainText: false)?.Post;
+  }
+
+  public static ParsedPost? Parse(
+    string markdownText,
+    string slug,
+    bool includeHtml = true,
+    bool includePlainText = true
+  )
   {
     if (string.IsNullOrWhiteSpace(markdownText))
     {
@@ -52,9 +62,17 @@ public static partial class PostMarkdownParser
       return null;
     }
 
-    var html = document.ToHtml(MarkdownPipeline);
-    var plainText = RenderPlainText(document);
-    var readingTimeMinutes = CalculateReadingTimeMinutes(html);
+    var html = includeHtml ? document.ToHtml(MarkdownPipeline) : string.Empty;
+    string? plainText = null;
+
+    if (includePlainText || includeHtml is false)
+    {
+      plainText = RenderPlainText(document);
+    }
+
+    var readingTimeMinutes = plainText is not null
+      ? CalculateReadingTimeMinutesFromPlainText(plainText)
+      : CalculateReadingTimeMinutes(html);
 
     var finalPost = post with
     {
@@ -62,7 +80,11 @@ public static partial class PostMarkdownParser
       ReadingTimeMinutes = readingTimeMinutes,
     };
 
-    return new ParsedPost(finalPost, html, plainText);
+    return new ParsedPost(
+      finalPost,
+      html,
+      includePlainText ? plainText! : string.Empty
+    );
   }
 
   private static string RenderPlainText(MarkdownDocument document)
@@ -85,6 +107,11 @@ public static partial class PostMarkdownParser
   private static int CalculateReadingTimeMinutes(string html)
   {
     var plainText = HtmlTagRegex().Replace(html, " ");
+    return CalculateReadingTimeMinutesFromPlainText(plainText);
+  }
+
+  private static int CalculateReadingTimeMinutesFromPlainText(string plainText)
+  {
     var wordCount = plainText.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length;
     return Math.Max(1, (int)Math.Ceiling(wordCount / 225.0));
   }
