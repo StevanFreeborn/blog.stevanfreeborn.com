@@ -269,6 +269,7 @@ public class BlogCliAppTests
     {
       Ansi = AnsiSupport.No,
       ColorSystem = ColorSystemSupport.NoColors,
+      Interactive = InteractionSupport.No,
       Out = new AnsiConsoleOutput(writer),
     });
 
