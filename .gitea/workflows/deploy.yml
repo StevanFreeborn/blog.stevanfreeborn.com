@@ -77,6 +77,8 @@ jobs:
     runs-on: ubuntu-latest
     needs: deploy
     env:
+      # Required by the dotnet SDK host on the minimal ubuntu-latest runner image (no libicu installed).
+      DOTNET_SYSTEM_GLOBALIZATION_INVARIANT: "1"
       STANDARD_SITE_PDS_URL: ${{ vars.STANDARD_SITE_PDS_URL || secrets.STANDARD_SITE_PDS_URL }}
       STANDARD_SITE_IDENTIFIER: ${{ vars.STANDARD_SITE_IDENTIFIER || secrets.STANDARD_SITE_IDENTIFIER }}
       STANDARD_SITE_APP_PASSWORD: ${{ secrets.STANDARD_SITE_APP_PASSWORD }}
