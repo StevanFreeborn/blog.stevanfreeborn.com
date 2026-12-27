@@ -2,7 +2,7 @@
 {
   "title": "Building a Grafana Alert Triage App with C# and Ollama",
   "lead": "After a bot traffic incident on one of my home lab servers, I got tired of repeating the same first SSH checks for every Grafana alert. I built a small read-only C# app that collects diagnostics, asks Ollama for a summary, and posts it to Discord.",
-  "isPublished": false,
+  "isPublished": true,
   "publishedAt": "2026-12-27",
   "openGraphImage": "posts/grafana-alert-triage-app-csharp-ollama/og-image.jpg"
 }
