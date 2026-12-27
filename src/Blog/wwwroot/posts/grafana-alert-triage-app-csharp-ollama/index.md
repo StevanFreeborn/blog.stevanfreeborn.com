@@ -22,7 +22,7 @@ The messy part came after that, though, trying to figure out the best way to mit
 
 Now none of that was magical or particularly special compared to other alerts I've responded to. But the slow part was how much manual digging it took to get from "CPU is high" to "here is the actual problem." And that seemed solvable to me.
 
-So I built [triage](https://www.google.com/search?q=https://github.com/StevanFreeborn/triage).
+So I built [triage](https://github.com/StevanFreeborn/triage).
 
 Triage is a small C# app that sits behind a [Grafana webhook](https://grafana.com/docs/grafana/latest/alerting/configure-notifications/manage-contact-points/integrations/webhook-notifier/). When an alert comes in, it looks at the `instance` label and figures out which host to inspect. Then it grabs a read-only snapshot. Local hosts run commands through `bash`. Remote hosts go over SSH in batch mode with a dedicated identity.
 
