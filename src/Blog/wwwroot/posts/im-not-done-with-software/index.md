@@ -1,6 +1,6 @@
 ```json meta
 {
-  "title": "I'm Not Done With Software: Why Engineering Still Matters",
+  "title": "I'm Not Done With Software",
   "lead": "A response to Burke Holland's \"I'm done with software\": why AI-generated tools don't replace software engineering, maintenance, taste, or shared craft.",
   "isPublished": true,
   "publishedAt": "2026-12-30",
