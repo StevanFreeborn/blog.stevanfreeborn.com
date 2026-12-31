@@ -2,7 +2,7 @@
 {
   "title": "I'm Not Done With Software: Why Engineering Still Matters",
   "lead": "A response to Burke Holland's \"I'm done with software\": why AI-generated tools don't replace software engineering, maintenance, taste, or shared craft.",
-  "isPublished": false,
+  "isPublished": true,
   "publishedAt": "2026-12-30",
   "openGraphImage": "posts/im-not-done-with-software/og-image.png"
 }
